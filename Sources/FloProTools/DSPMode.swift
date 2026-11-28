@@ -1,13 +1,16 @@
 import FloSystem
 
-/// The DSP button's label distinguishes these states; its value is "Selected" for all three.
+/// The DSP button's label distinguishes these states. Its value is shared by Native and enabled DSP.
 public enum DSPMode: Sendable, Equatable {
-    case native, enabled, automaticallyEnabled
+    case native, enabled, automaticallyEnabled, safe
 
     public init(reading label: String) throws {
         switch label {
         case "Native Mode": self = .native
         case "DSP Mode enabled": self = .enabled
+        case "DSP Mode Safe enabled.",
+             _ where label.hasPrefix("DSP Mode Safe enabled.\n"):
+            self = .safe
         case _ where label.hasPrefix("DSP Mode is automatically enabled because "):
             self = .automaticallyEnabled
         default: throw FloError.unexpectedValue("the DSP mode: \(label)")

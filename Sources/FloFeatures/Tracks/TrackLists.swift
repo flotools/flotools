@@ -40,12 +40,14 @@ enum TrackLists {
 
     static let listings: [Listing] = [
         Listing(name: "List Auto-Enabled DSP Tracks", source: .dsp(.automaticallyEnabled), none: .says("No shown tracks have automatically enabled DSP."), heading: "Auto-Enabled DSP", prompt: "DSP is automatically enabled on these tracks because of routing.", action: .readOnly),
+        Listing(name: "List DSP Safe Tracks", source: .dsp(.safe), none: .says("No shown tracks are in DSP Safe mode."), heading: "DSP Safe", prompt: "These tracks are in DSP Safe mode.", action: .readOnly),
         Listing(name: "List DSP Tracks", source: .dsp(.enabled), none: .says("No shown tracks have explicitly enabled DSP."), heading: "DSP", prompt: "Choose tracks to toggle DSP mode.", action: .change("Toggle DSP")),
         Listing(name: "List Frozen Tracks", source: .shownFrozen, none: .says(NoTracks.frozen), heading: "Frozen", prompt: "Choose tracks to unfreeze.", action: .change("Unfreeze")),
         Listing(name: "List Hidden Tracks", source: .trackList(.shown, on: false), none: .says(NoTracks.hidden), heading: "hidden", prompt: "Choose tracks to show.", action: .change("Show")),
         Listing(name: "List Input Monitor-Disabled Tracks", source: .strips(.inputMonitored, on: false), none: .says("No tracks are input monitor disabled."), heading: "input monitor Disabled", prompt: "Choose tracks to enable input monitor.", action: .change("Enable Input Monitor")),
         Listing(name: "List Input Monitor-Enabled Tracks", source: .strips(.inputMonitored, on: true), none: .says("No tracks are input monitor enabled."), heading: "Input Monitor Enabled.", prompt: "Choose tracks to disable input monitor.", action: .change("Disable Input Monitor")),
         Listing(name: "List Muted Tracks", source: .strips(.muted, on: true), none: .says(NoTracks.muted), heading: "Muted", prompt: "Choose tracks to unmute.", action: .change("Unmute")),
+        Listing(name: "List Native Tracks", source: .dsp(.native), none: .says("No shown tracks are in Native mode."), heading: "Native", prompt: "These tracks are in Native mode.", action: .readOnly),
         // The JXA put "<n> disarmed. Choose tracks to arm." in the prompt, with no title or OK name, and spoke nothing for an empty list; this follows the other lists.
         Listing(name: "List Record-Disabled Tracks", source: .strips(.recordArmed, on: false), none: .says("No tracks are disarmed."), heading: "disarmed", prompt: "Choose tracks to arm.", action: .change("Arm")),
         Listing(name: "List Record-Enabled Tracks", source: .strips(.recordArmed, on: true), none: .armedCheck, heading: "armed", prompt: "Choose tracks to disarm.", action: .change("Disarm")),
@@ -64,7 +66,7 @@ enum TrackLists {
     /// The KM version spoke "Choose what to list.", paused 1 s and showed a palette. The chooser's prompt says the same and VoiceOver reads it when the window opens, so there is no separate speech or pause.
     @MainActor
     private static var chooseList: Command {
-        Command("floTools.listTracksWithFloTools", "List Tracks with Flo Tools", summary: "Lists tracks by state, including explicitly enabled DSP, automatically enabled DSP and frozen tracks. The second chooser offers actions such as Toggle DSP or Unfreeze; the automatically enabled DSP list is read-only.", scope: .anyProToolsWindow, triggers: [.key("Ctrl+Opt+Shift+L")]) { _ in
+        Command("floTools.listTracksWithFloTools", "List Tracks with Flo Tools", summary: "Lists tracks by state, including Native, DSP, DSP Safe, Auto-Enabled DSP and frozen tracks. The second chooser offers actions such as Toggle DSP or Unfreeze. The Native, DSP Safe and Auto-Enabled DSP lists are read-only.", scope: .anyProToolsWindow, triggers: [.key("Ctrl+Opt+Shift+L")]) { _ in
             // Looked up while Pro Tools is in front. Right after a chooser closes, macOS can briefly report no running Pro Tools while the front app changes (checked live 2026-11-03: 3 of 19 runs said "Could not find Pro Tools.").
             let proTools = try ProToolsApp.running()
             let request = Chooser.Request(title: "List Tracks with Flo Tools", prompt: "Choose what to list.", items: listings.map(\.name), okTitle: "List", allowsMultipleSelection: false)

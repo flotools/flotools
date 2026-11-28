@@ -56,7 +56,7 @@ enum Inspector {
 
     @MainActor
     static var dsp: Command {
-        Inspector.command("inspector.speakToggleDSPMode", "Speak/Toggle DSP Mode", summary: "Tap speaks DSP, Native or Auto DSP for the track. Hold presses its DSP button; any Pro Tools routing warning remains open.", key: "D", doneSound: .afterHold, tap: { run in
+        Inspector.command("inspector.speakToggleDSPMode", "Speak/Toggle DSP Mode", summary: "Tap speaks Native, DSP, DSP Safe or Auto DSP for the track. Hold presses its DSP button; any Pro Tools routing warning remains open.", key: "D", doneSound: .afterHold, tap: { run in
             let track = try await run.inspectorTrack()
             let mode = try await track.dspMode().required("the DSP mode of \(track.name)")
             try await VoiceOver.say(dspText(mode))
@@ -75,6 +75,7 @@ enum Inspector {
         case .enabled: "DSP"
         case .native: "Native"
         case .automaticallyEnabled: "Auto DSP"
+        case .safe: "DSP Safe"
         }
     }
 
