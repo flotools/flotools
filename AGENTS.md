@@ -32,6 +32,7 @@ Targets, with dependencies pointing one way (`FloTools` -> `FloFeatures` -> `Flo
 - `Sources/FloTools/`: the app: status menu, active commands window, permissions, preferences panel, log header, `LoginItem`, `Updater`. Only this target links Sparkle.
 - `Tests/FloToolsTests/`: Swift Testing. `Tests/Baselines/` holds the keymap baselines; `CommandReferenceTests` generates `COMMANDS.md`.
 - `reference/`: frozen KM material, plus `Plug-In Views/`, which ship in the app and are copied to `~/Library/Application Support/Flo Tools/Plug-In Views/` on first launch without overwriting.
+- `README.md` is the user documentation (install, setup, use, reporting issues); it links to `COMMANDS.md` instead of listing commands. `LICENSE` is the GPL v3, as on `main`.
 - `scripts/build-app.sh` builds and signs the app; `scripts/vo.sh` drives VoiceOver for live tests. `Resources/` holds `Info.plist`, entitlements and `Sounds/`.
 
 Update this section when the layout changes.
