@@ -122,14 +122,3 @@ A diagnostic log helps a lot:
 Logs are saved in `~/Library/Logs/Flo Tools/`, one file each time you turn the log on. They include track names, window titles, session names and what Flo Tools spoke, so check the file before you share it.
 
 Support is only available through a volunteer-based community.
-
-## Acknowledgements
-
-Flo Tools was first developed as a concept by Chi Kim and Rocco Fiorentino in the [Assistive Music Technology Lab](http://berklee.edu/amtlab) at Berklee College of Music. After the initial project at Berklee was completed, Slau Halatyn joined the team, and the group continued developing it outside the classroom. Many thanks to Chi Kim for his countless hours of scripting, to Rocco Fiorentino for his scripting contributions and documentation, and to Slau Halatyn for his invaluable feedback and expert knowledge of Pro Tools.
-
-
-Flo Tools  
-Copyright (C) 2016 Chi Kim  
-Copyright (C) 2016 Rocco Fiorentino  
-Copyright (C) 2016 Slau Halatyn
-
