@@ -97,8 +97,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func setUpStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.title = "Flo"
-        item.button?.setAccessibilityLabel("Flo Tools")
+        // No separate accessibility label: VoiceOver speaks both a label and a different title ("Flo Tools, Flo").
+        item.button?.title = "Flo Tools"
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
