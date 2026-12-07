@@ -1,6 +1,6 @@
 ## What this project is
 
-Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader by driving Pro Tools through the macOS Accessibility API. It is a native Swift rewrite of a Keyboard Maestro (KM) macro library on the `development` branch.
+Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader by driving Pro Tools through the macOS Accessibility API. It is a native Swift rewrite of a Keyboard Maestro (KM) macro library on the `km` branch (formerly `development`).
 
 ## Where state lives
 
@@ -18,7 +18,7 @@ Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader
 - VoiceOver speech and VoiceOver cursor reads use Apple events sent directly from Swift (no AppleScript source). Everything touching Pro Tools uses the Accessibility API, not System Events.
 - Spoken text matches the JXA unless there is a stated reason. Unit tests pin it.
 - Target macOS 13 (`Package.swift`, `Resources/Info.plist`), Swift 6 language mode, strict concurrency.
-- Edit only this repository's `swift` branch. Exceptions: a release updates `appcast.xml` in `../flotools.github.io`, and testing installs the app in `/Applications`.
+- Edit only this repository's `dev` branch (formerly `swift`). Exceptions: a release updates `appcast.xml` in `../flotools.github.io`, and testing installs the app in `/Applications`.
 - Updates use Sparkle (`Sources/FloTools/Updater.swift`). Do not port the KM update scripts. Of "Check for Automatic Update", keep only the Pro Tools launch duties: warn when VoiceOver cannot be controlled by AppleScript, reset session state, and reload preferences. The Inspector mode and its start preference are gone (plan.md section 9).
 
 ## Layout

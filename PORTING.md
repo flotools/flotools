@@ -1,10 +1,10 @@
 # Porting Flo Tools from Keyboard Maestro to Swift
 
-This branch (`swift`) is an orphan branch. It holds a native Swift rewrite of Flo Tools that talks to Pro Tools through the macOS Accessibility API instead of Keyboard Maestro, JXA and System Events.
+This branch (`dev`, formerly `swift`) is an orphan branch. It holds a native Swift rewrite of Flo Tools that talks to Pro Tools through the macOS Accessibility API instead of Keyboard Maestro, JXA and System Events.
 
 ## Reference material
 
-- `reference/Flo Tools.kmmacros`: the original Keyboard Maestro export (version 2026.8.2), copied from `FloTools Installer.app/Contents/Resources` on the `development` branch. It is a plist, so `plistlib` reads it.
+- `reference/Flo Tools.kmmacros`: the original Keyboard Maestro export (version 2026.8.2), copied from `FloTools Installer.app/Contents/Resources` on the `km` branch (formerly `development`). It is a plist, so `plistlib` reads it.
 - `reference/macros/`: one Markdown file per macro, generated from the export. `reference/macros/INDEX.md` lists every macro with its group, hotkey and a "Ported" column, which records how each was ported (frozen since the port was finished).
 - `reference/README (Keyboard Maestro).md`: the user-facing documentation of the Keyboard Maestro version.
 - `reference/Plug-In Views/` and `reference/Flo Tools Key Set.ptpreset`: support files shipped with the installer.
