@@ -105,7 +105,7 @@ private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSo
         table.delegate = self
         table.target = self
         table.doubleAction = #selector(ok)
-        table.setAccessibilityLabel(request.prompt)
+        // No accessibility label: the prompt above the table already says it, and VoiceOver spoke it twice.
 
         let scroll = NSScrollView.fixed(document: table, size: CGSize(width: 360, height: 300))
         let prompt = NSTextField(wrappingLabelWithString: request.prompt)

@@ -975,7 +975,7 @@ private actor Flag {
     }
 
     @Test func chooserNamesTracksProToolsRefused() {
-        let arm = TrackLists.listings.first { $0.name == "List Record-Disabled Tracks" }!
+        let arm = TrackLists.listings.first { $0.name == "Record-Disabled Tracks" }!
         #expect(TrackLists.unchangedText(arm, ["Kick - Audio Track ", "Snare - Audio Track "]) == "arm: Kick - Audio Track, Snare - Audio Track")
         #expect(SpokenError.text(for: FloError.couldNot(TrackLists.unchangedText(arm, ["Kick - Audio Track "]))) == "Could not arm: Kick - Audio Track.")
     }
@@ -1063,10 +1063,10 @@ private actor Flag {
     }
 
     @Test func chooserTypeSelectFindsTheFirstMatch() {
-        let items = ["List Hidden Tracks", "List Input Monitor-Disabled Tracks", "List Muted Tracks"]
-        #expect(Chooser.firstMatch("List Hid", in: items) == 0)
-        #expect(Chooser.firstMatch("list m", in: items) == 2)
-        #expect(Chooser.firstMatch("Hid", in: items) == nil)
+        let items = ["Hidden Tracks", "Input Monitor-Disabled Tracks", "Muted Tracks"]
+        #expect(Chooser.firstMatch("Hid", in: items) == 0)
+        #expect(Chooser.firstMatch("mu", in: items) == 2)
+        #expect(Chooser.firstMatch("Tracks", in: items) == nil)
     }
 
     @Test func frozenReportCountsTracksWithoutAFreezeButton() {
@@ -1076,7 +1076,7 @@ private actor Flag {
     }
 
     @Test func frozenTrackListingUsesShownTracksAndOffersUnfreeze() throws {
-        let listing = try #require(TrackLists.listings.first { $0.name == "List Frozen Tracks" })
+        let listing = try #require(TrackLists.listings.first { $0.name == "Frozen Tracks" })
         #expect(listing.source == .shownFrozen)
         #expect(listing.heading == "Frozen")
         #expect(listing.prompt == "Choose tracks to unfreeze.")
@@ -1247,7 +1247,7 @@ private actor Flag {
     @Test func onlyTheArmedListChecksHiddenTracks() {
         for listing in TrackLists.listings {
             let checks = if case .armedCheck = listing.none { true } else { false }
-            #expect(checks == (listing.name == "List Record-Enabled Tracks"), "\(listing.name)")
+            #expect(checks == (listing.name == "Record-Enabled Tracks"), "\(listing.name)")
         }
     }
 }

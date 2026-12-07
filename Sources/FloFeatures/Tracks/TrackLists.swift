@@ -3,7 +3,7 @@ import FloEngine
 import FloProTools
 import FloSystem
 
-/// The track lists: each shows the tracks in one state in a chooser, with an action when the state can be changed, for example List Muted Tracks unmutes the chosen tracks. "List Tracks with Flo Tools" (Ctrl+Opt+Shift+L) offers them in a chooser, as the KM version showed them in a palette. The lists are chooser choices, including the frozen-track list added in Swift.
+/// The track lists: each shows the tracks in one state in a chooser, with an action when the state can be changed, for example Muted Tracks unmutes the chosen tracks. "List Tracks with Flo Tools" (Ctrl+Opt+Shift+L) offers them in a chooser, as the KM version showed them in a palette. The lists are chooser choices, including the frozen-track list added in Swift.
 enum TrackLists {
     /// One track state and the action offered for its chosen tracks.
     struct Listing: Sendable {
@@ -39,31 +39,31 @@ enum TrackLists {
     }
 
     static let listings: [Listing] = [
-        Listing(name: "List Auto-Enabled DSP Tracks", source: .dsp(.automaticallyEnabled), none: .says("No shown tracks have automatically enabled DSP."), heading: "Auto-Enabled DSP", prompt: "DSP is automatically enabled on these tracks because of routing.", action: .readOnly),
-        Listing(name: "List DSP Safe Tracks", source: .dsp(.safe), none: .says("No shown tracks are in DSP Safe mode."), heading: "DSP Safe", prompt: "These tracks are in DSP Safe mode.", action: .readOnly),
-        Listing(name: "List DSP Tracks", source: .dsp(.enabled), none: .says("No shown tracks have explicitly enabled DSP."), heading: "DSP", prompt: "Choose tracks to toggle DSP mode.", action: .change("Toggle DSP")),
-        Listing(name: "List Frozen Tracks", source: .shownFrozen, none: .says(NoTracks.frozen), heading: "Frozen", prompt: "Choose tracks to unfreeze.", action: .change("Unfreeze")),
-        Listing(name: "List Hidden Tracks", source: .trackList(.shown, on: false), none: .says(NoTracks.hidden), heading: "hidden", prompt: "Choose tracks to show.", action: .change("Show")),
-        Listing(name: "List Input Monitor-Disabled Tracks", source: .strips(.inputMonitored, on: false), none: .says("No tracks are input monitor disabled."), heading: "input monitor Disabled", prompt: "Choose tracks to enable input monitor.", action: .change("Enable Input Monitor")),
-        Listing(name: "List Input Monitor-Enabled Tracks", source: .strips(.inputMonitored, on: true), none: .says("No tracks are input monitor enabled."), heading: "Input Monitor Enabled.", prompt: "Choose tracks to disable input monitor.", action: .change("Disable Input Monitor")),
-        Listing(name: "List Muted Tracks", source: .strips(.muted, on: true), none: .says(NoTracks.muted), heading: "Muted", prompt: "Choose tracks to unmute.", action: .change("Unmute")),
-        Listing(name: "List Native Tracks", source: .dsp(.native), none: .says("No shown tracks are in Native mode."), heading: "Native", prompt: "These tracks are in Native mode.", action: .readOnly),
+        Listing(name: "Auto-Enabled DSP Tracks", source: .dsp(.automaticallyEnabled), none: .says("No shown tracks have automatically enabled DSP."), heading: "Auto-Enabled DSP", prompt: "DSP is automatically enabled on these tracks because of routing.", action: .readOnly),
+        Listing(name: "DSP Safe Tracks", source: .dsp(.safe), none: .says("No shown tracks are in DSP Safe mode."), heading: "DSP Safe", prompt: "These tracks are in DSP Safe mode.", action: .readOnly),
+        Listing(name: "DSP Tracks", source: .dsp(.enabled), none: .says("No shown tracks have explicitly enabled DSP."), heading: "DSP", prompt: "Choose tracks to toggle DSP mode.", action: .change("Toggle DSP")),
+        Listing(name: "Frozen Tracks", source: .shownFrozen, none: .says(NoTracks.frozen), heading: "Frozen", prompt: "Choose tracks to unfreeze.", action: .change("Unfreeze")),
+        Listing(name: "Hidden Tracks", source: .trackList(.shown, on: false), none: .says(NoTracks.hidden), heading: "hidden", prompt: "Choose tracks to show.", action: .change("Show")),
+        Listing(name: "Input Monitor-Disabled Tracks", source: .strips(.inputMonitored, on: false), none: .says("No tracks are input monitor disabled."), heading: "input monitor Disabled", prompt: "Choose tracks to enable input monitor.", action: .change("Enable Input Monitor")),
+        Listing(name: "Input Monitor-Enabled Tracks", source: .strips(.inputMonitored, on: true), none: .says("No tracks are input monitor enabled."), heading: "Input Monitor Enabled.", prompt: "Choose tracks to disable input monitor.", action: .change("Disable Input Monitor")),
+        Listing(name: "Muted Tracks", source: .strips(.muted, on: true), none: .says(NoTracks.muted), heading: "Muted", prompt: "Choose tracks to unmute.", action: .change("Unmute")),
+        Listing(name: "Native Tracks", source: .dsp(.native), none: .says("No shown tracks are in Native mode."), heading: "Native", prompt: "These tracks are in Native mode.", action: .readOnly),
         // The JXA put "<n> disarmed. Choose tracks to arm." in the prompt, with no title or OK name, and spoke nothing for an empty list; this follows the other lists.
-        Listing(name: "List Record-Disabled Tracks", source: .strips(.recordArmed, on: false), none: .says("No tracks are disarmed."), heading: "disarmed", prompt: "Choose tracks to arm.", action: .change("Arm")),
-        Listing(name: "List Record-Enabled Tracks", source: .strips(.recordArmed, on: true), none: .armedCheck, heading: "armed", prompt: "Choose tracks to disarm.", action: .change("Disarm")),
-        Listing(name: "List Selected Tracks", source: .trackList(.selected, on: true), none: .says(NoTracks.selected), heading: "Selected", prompt: "Choose tracks to deselect.", action: .change("Deselect")),
-        Listing(name: "List Shown Tracks", source: .trackList(.shown, on: true), none: .says(NoTracks.shown), heading: "Shown", prompt: "Choose tracks to hide.", action: .change("Hide")),
-        Listing(name: "List Soloed Tracks", source: .strips(.soloed, on: true), none: .says(NoTracks.soloed), heading: "Soloed", prompt: "Choose tracks to unsolo.", action: .change("Unsolo")),
+        Listing(name: "Record-Disabled Tracks", source: .strips(.recordArmed, on: false), none: .says("No tracks are disarmed."), heading: "disarmed", prompt: "Choose tracks to arm.", action: .change("Arm")),
+        Listing(name: "Record-Enabled Tracks", source: .strips(.recordArmed, on: true), none: .armedCheck, heading: "armed", prompt: "Choose tracks to disarm.", action: .change("Disarm")),
+        Listing(name: "Selected Tracks", source: .trackList(.selected, on: true), none: .says(NoTracks.selected), heading: "Selected", prompt: "Choose tracks to deselect.", action: .change("Deselect")),
+        Listing(name: "Shown Tracks", source: .trackList(.shown, on: true), none: .says(NoTracks.shown), heading: "Shown", prompt: "Choose tracks to hide.", action: .change("Hide")),
+        Listing(name: "Soloed Tracks", source: .strips(.soloed, on: true), none: .says(NoTracks.soloed), heading: "Soloed", prompt: "Choose tracks to unsolo.", action: .change("Unsolo")),
         // The JXA showed the list but did not mute the chosen tracks; this mutes them.
-        Listing(name: "List Unmuted Tracks", source: .strips(.muted, on: false), none: .says("No tracks are unmuted."), heading: "Unmuted", prompt: "Choose tracks to mute.", action: .change("Mute")),
-        Listing(name: "List Unselected Tracks", source: .trackList(.selected, on: false), none: .says("No tracks are unselected."), heading: "Unselected", prompt: "Choose tracks to select.", action: .change("Select")),
-        Listing(name: "List Unsoloed Tracks", source: .strips(.soloed, on: false), none: .says("No tracks are unsoloed."), heading: "Unsoloed", prompt: "Choose tracks to solo.", action: .change("Solo")),
+        Listing(name: "Unmuted Tracks", source: .strips(.muted, on: false), none: .says("No tracks are unmuted."), heading: "Unmuted", prompt: "Choose tracks to mute.", action: .change("Mute")),
+        Listing(name: "Unselected Tracks", source: .trackList(.selected, on: false), none: .says("No tracks are unselected."), heading: "Unselected", prompt: "Choose tracks to select.", action: .change("Select")),
+        Listing(name: "Unsoloed Tracks", source: .strips(.soloed, on: false), none: .says("No tracks are unsoloed."), heading: "Unsoloed", prompt: "Choose tracks to solo.", action: .change("Solo")),
     ]
 
     @MainActor
     static var commands: [Command] { [chooseList] }
 
-    /// The KM version spoke "Choose what to list.", paused 1 s and showed a palette. The chooser's prompt says the same and VoiceOver reads it when the window opens, so there is no separate speech or pause.
+    /// The KM version spoke "Choose what to list.", paused 1 s and showed a palette. The chooser shows the same prompt above its list instead; VoiceOver reads it on moving there, not when the window opens (owner's choice, 2026-12-07).
     @MainActor
     private static var chooseList: Command {
         Command("floTools.listTracksWithFloTools", "List Tracks with Flo Tools", summary: "Lists tracks by state, including Native, DSP, DSP Safe, Auto-Enabled DSP and frozen tracks. The second chooser offers actions such as Toggle DSP or Unfreeze. The Native, DSP Safe and Auto-Enabled DSP lists are read-only.", scope: .anyProToolsWindow, triggers: [.key("Ctrl+Opt+Shift+L")]) { _ in

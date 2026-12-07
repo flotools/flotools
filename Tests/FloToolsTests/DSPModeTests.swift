@@ -38,7 +38,7 @@ import FloSystem
         }
     }
 
-    @Test(arguments: [("List DSP Safe Tracks", DSPMode.safe), ("List Native Tracks", DSPMode.native)])
+    @Test(arguments: [("DSP Safe Tracks", DSPMode.safe), ("Native Tracks", DSPMode.native)])
     func chooserListsNativeAndDSPSafeSeparately(name: String, mode: DSPMode) throws {
         let listing = try #require(TrackLists.listings.first { $0.name == name })
         #expect(listing.source == .dsp(mode))
@@ -47,8 +47,8 @@ import FloSystem
     }
 
     @Test func chooserSeparatesExplicitAndAutomaticDSP() throws {
-        let explicit = try #require(TrackLists.listings.first { $0.name == "List DSP Tracks" })
-        let automatic = try #require(TrackLists.listings.first { $0.name == "List Auto-Enabled DSP Tracks" })
+        let explicit = try #require(TrackLists.listings.first { $0.name == "DSP Tracks" })
+        let automatic = try #require(TrackLists.listings.first { $0.name == "Auto-Enabled DSP Tracks" })
         #expect(explicit.source == .dsp(.enabled))
         #expect(automatic.source == .dsp(.automaticallyEnabled))
         #expect(explicit.source != automatic.source)
