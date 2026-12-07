@@ -24,6 +24,8 @@ extension Preferences: CustomStringConvertible {
 public final class PreferencesStore {
     /// Not `.standard` in tests, so they never touch the user's settings.
     private let defaults: UserDefaults
+    /// Whether this copy of Flo Tools is a beta, which makes beta updates the default.
+    private let isBetaVersion: Bool
     public private(set) var current: Preferences
 
     enum Key {
@@ -36,8 +38,10 @@ public final class PreferencesStore {
         static let launchOnLoginOffered = "launchOnLoginOffered"
     }
 
-    public init(defaults: UserDefaults = .standard) {
+    /// `version` is the shown version, `CFBundleShortVersionString`; tests pass their own, since the test runner's bundle is not Flo Tools.
+    public init(defaults: UserDefaults = .standard, version: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) {
         self.defaults = defaults
+        isBetaVersion = version?.contains("-beta") ?? false
         current = Self.read(defaults)
         Log.info(.preferences, "loaded \(current)")
     }
@@ -72,9 +76,9 @@ public final class PreferencesStore {
         }
     }
 
-    /// Whether update checks also offer beta releases, the appcast items in the `beta` channel. Off when never set.
+    /// Whether update checks also offer beta releases, the appcast items in the `beta` channel. When never set, on in a beta version, so beta testers are offered the next beta, and off otherwise, as in Virtual Extended Keyboard. Once the user changes it, their choice wins.
     public var includesBetaUpdates: Bool {
-        get { defaults.bool(forKey: Key.includesBetaUpdates) }
+        get { defaults.object(forKey: Key.includesBetaUpdates) as? Bool ?? isBetaVersion }
         set {
             defaults.set(newValue, forKey: Key.includesBetaUpdates)
             Log.info(.preferences, "saved include beta updates \(newValue)")

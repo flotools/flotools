@@ -832,15 +832,29 @@ private actor Flag {
         #expect(!PreferencesStore(defaults: defaults).floToolsEnabled)
     }
 
-    /// Flo Tools' two update settings start off and survive a relaunch.
+    /// Flo Tools' two update settings start off in a stable version and survive a relaunch.
     @Test func updateSettingsAreRemembered() {
         let defaults = suite.defaults
-        #expect(!PreferencesStore(defaults: defaults).installsUpdatesAutomatically)
-        #expect(!PreferencesStore(defaults: defaults).includesBetaUpdates)
-        PreferencesStore(defaults: defaults).installsUpdatesAutomatically = true
-        PreferencesStore(defaults: defaults).includesBetaUpdates = true
-        #expect(PreferencesStore(defaults: defaults).installsUpdatesAutomatically)
-        #expect(PreferencesStore(defaults: defaults).includesBetaUpdates)
+        #expect(!PreferencesStore(defaults: defaults, version: "2027.1.0").installsUpdatesAutomatically)
+        #expect(!PreferencesStore(defaults: defaults, version: "2027.1.0").includesBetaUpdates)
+        PreferencesStore(defaults: defaults, version: "2027.1.0").installsUpdatesAutomatically = true
+        PreferencesStore(defaults: defaults, version: "2027.1.0").includesBetaUpdates = true
+        #expect(PreferencesStore(defaults: defaults, version: "2027.1.0").installsUpdatesAutomatically)
+        #expect(PreferencesStore(defaults: defaults, version: "2027.1.0").includesBetaUpdates)
+    }
+
+    /// A beta version offers beta updates until the user turns them off, and the user's choice survives a relaunch.
+    @Test func betaVersionIncludesBetaUpdatesUntilChanged() {
+        let defaults = suite.defaults
+        #expect(PreferencesStore(defaults: defaults, version: "2027.1.0-beta.1").includesBetaUpdates)
+        PreferencesStore(defaults: defaults, version: "2027.1.0-beta.1").includesBetaUpdates = false
+        #expect(!PreferencesStore(defaults: defaults, version: "2027.1.0-beta.1").includesBetaUpdates)
+        #expect(!PreferencesStore(defaults: defaults, version: "2027.1.0-beta.2").includesBetaUpdates)
+    }
+
+    /// Without a version, as when the bundle has none, beta updates start off.
+    @Test func missingVersionExcludesBetaUpdates() {
+        #expect(!PreferencesStore(defaults: suite.defaults, version: nil).includesBetaUpdates)
     }
 
     @Test(arguments: Preferences.holdTimeChoices)
