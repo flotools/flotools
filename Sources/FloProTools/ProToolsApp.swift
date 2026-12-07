@@ -123,6 +123,17 @@ public struct ProToolsApp: Sendable {
         try firstWindow(kind, in: AXElement.application(pid: pid)) != nil
     }
 
+    /// Waits until Pro Tools is the front app and has a focused window, such as after one of Flo Tools' own windows gave the focus back. Throws `FloError.notFound` when that takes longer than `limit`.
+    public func waitUntilFront(within limit: Duration = .seconds(3)) async throws {
+        let deadline = ContinuousClock.now + limit
+        while true {
+            // While the front app changes, a missing focused window only means "not yet".
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, (try? await frontWindow()) != nil { return }
+            guard ContinuousClock.now < deadline else { throw FloError.notFound("Pro Tools in front") }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     /// The focused window, or `FloError.notFound` naming `what`.
     @AccessibilityActor
     func frontWindow(_ what: String = "the front window") throws -> AXElement {

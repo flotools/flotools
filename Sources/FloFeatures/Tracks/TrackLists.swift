@@ -70,12 +70,11 @@ enum TrackLists {
             // Looked up while Pro Tools is in front. Right after a chooser closes, macOS can briefly report no running Pro Tools while the front app changes (checked live 2026-11-03: 3 of 19 runs said "Could not find Pro Tools.").
             let proTools = try ProToolsApp.running()
             let request = Chooser.Request(title: "List Tracks with Flo Tools", prompt: "Choose what to list.", items: listings.map(\.name), okTitle: "List", allowsMultipleSelection: false)
-            // The chosen list opens a second chooser; holding the focus keeps it from going back to Pro Tools in between.
-            try await BorrowedFocus.holding {
-                guard let chosen = await Chooser.choose(request).first else { return }
-                Log.info(.engine, "chose \(listings[chosen].name)")
-                try await show(listings[chosen], in: proTools)
-            }
+            guard let chosen = await Chooser.choose(request).first else { return }
+            Log.info(.engine, "chose \(listings[chosen].name)")
+            // The first chooser gives the focus back to Pro Tools. The second opens only once Pro Tools has it, so the two focus changes cannot cross. Keeping the focus with Flo Tools between the choosers left the second one on screen without the focus (macOS 27.2, 5 of 5 runs, 2026-12-07).
+            try await proTools.waitUntilFront()
+            try await show(listings[chosen], in: proTools)
         }
     }
 
