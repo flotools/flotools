@@ -29,7 +29,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © Chi Kim. GPL-3.0.</string>
 	<key>SUFeedURL</key>
-	<string>https://flotools.org/flotools/appcast.xml</string>
+	<string>https://flotools.org/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>ofVGoHbzXlM0JFWqISYkWokIdXAtq9gJu7hMnbKLY0E=</string>
 </dict>

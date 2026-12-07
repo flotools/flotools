@@ -8,7 +8,7 @@ Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader
 - `plan.md` is the agreed architecture and the reasons behind it. Code must match it; if the design changes, update it in the same commit.
 - `PORTING.md` maps KM and JXA concepts to Swift. `reference/macros/INDEX.md` is the frozen record of how each KM macro was ported.
 - `.pi/jobs/` holds `lmg ask` jobs, one folder each with `task.md` and `responseN.md`.
-- `.pi/release-notes/<version>.md` is each release's user-facing notes, used for both the GitHub release and the appcast item; edit it first, then both. The appcast is `appcast.xml` on `gh-pages`, checked out at `../flotools-gh-pages`. Release steps are in plan.md section 6.
+- `.pi/release-notes/<version>.md` is each release's user-facing notes, used for both the GitHub release and the appcast item; edit it first, then both. The appcast is `appcast.xml` on the `master` branch of `flotools/flotools.github.io` (the flotools.org website), checked out at `../flotools.github.io`; the feed is `https://flotools.org/appcast.xml`. Release steps are in plan.md section 6.
 
 ## Rules that must not change
 
@@ -18,7 +18,7 @@ Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader
 - VoiceOver speech and VoiceOver cursor reads use Apple events sent directly from Swift (no AppleScript source). Everything touching Pro Tools uses the Accessibility API, not System Events.
 - Spoken text matches the JXA unless there is a stated reason. Unit tests pin it.
 - Target macOS 13 (`Package.swift`, `Resources/Info.plist`), Swift 6 language mode, strict concurrency.
-- Edit only this repository's `swift` branch. Exceptions: a release updates `appcast.xml` on `gh-pages`, and testing installs the app in `/Applications`.
+- Edit only this repository's `swift` branch. Exceptions: a release updates `appcast.xml` in `../flotools.github.io`, and testing installs the app in `/Applications`.
 - Updates use Sparkle (`Sources/FloTools/Updater.swift`). Do not port the KM update scripts. Of "Check for Automatic Update", keep only the Pro Tools launch duties: warn when VoiceOver cannot be controlled by AppleScript, reset session state, and reload preferences. The Inspector mode and its start preference are gone (plan.md section 9).
 
 ## Layout
