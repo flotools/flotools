@@ -17,10 +17,8 @@ Flo Tools is distributed in the hope that it will be useful, but WITHOUT ANY WAR
 - [Moving from the Keyboard Maestro version](#moving-from-the-keyboard-maestro-version)
 - [Setting up Pro Tools](#setting-up-pro-tools)
 - [Using Flo Tools](#using-flo-tools)
-- [Updates](#updates)
 - [Uninstalling](#uninstalling)
 - [Reporting issues](#reporting-issues)
-- [Building from source](#building-from-source)
 
 ## System requirements
 
