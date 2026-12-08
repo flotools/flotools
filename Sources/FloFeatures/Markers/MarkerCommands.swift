@@ -6,7 +6,7 @@ import FloSystem
 enum MarkerCommands {
     @MainActor
     static var search: Command {
-        Command("markers.search", "Find and Jump to Marker", summary: "Filters session markers as you type. Results include the marker number, timeline position and comment. Return jumps to the selected marker.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
+        Command("markers.search", "Find and Jump to Marker", summary: "Filters session markers as you type. Results include the marker number, comment and timeline position. Return jumps to the selected marker.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
             let proTools = try ProToolsApp.running()
             let search = try await MarkerSearch.open(in: proTools)
             let markers = search.markers
@@ -24,11 +24,11 @@ enum MarkerCommands {
 
     private static func row(_ marker: SessionMarker) -> String {
         var result = "\(marker.name), marker \(marker.number)"
-        if let time = marker.startTime, !time.isEmpty {
-            result += ", position \(time)"
-        }
         if let comments = marker.comments, !comments.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             result += ". Comment: \(comments)"
+        }
+        if let time = marker.startTime, !time.isEmpty {
+            result += ". Position: \(time)"
         }
         return result
     }
