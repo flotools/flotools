@@ -32,13 +32,28 @@ struct MarkerTimeTests {
         ("Samples", "TLType_Samples"),
     ])
     func acceptsCurrentAndLegacyCounterFormats(setting: String, scriptingType: String) {
-        #expect(MarkerSearch.PositionFormat(setting: setting)?.scriptingType == scriptingType)
+        #expect(MemoryLocationSearch.PositionFormat(setting: setting)?.scriptingType == scriptingType)
     }
 
     @Test func formatsSamplesInProToolsMinutesAndSeconds() {
-        #expect(MarkerSearch.minutesAndSeconds(samples: 345_228, sampleRate: 44_100) == "0:07.828")
-        #expect(MarkerSearch.minutesAndSeconds(samples: 44_099, sampleRate: 44_100) == "0:00.999")
-        #expect(MarkerSearch.minutesAndSeconds(samples: 2_880_000, sampleRate: 48_000) == "1:00.000")
-        #expect(MarkerSearch.minutesAndSeconds(samples: -48_000, sampleRate: 48_000) == "-0:01.000")
+        #expect(MemoryLocationSearch.minutesAndSeconds(samples: 345_228, sampleRate: 44_100) == "0:07.828")
+        #expect(MemoryLocationSearch.minutesAndSeconds(samples: 44_099, sampleRate: 44_100) == "0:00.999")
+        #expect(MemoryLocationSearch.minutesAndSeconds(samples: 2_880_000, sampleRate: 48_000) == "1:00.000")
+        #expect(MemoryLocationSearch.minutesAndSeconds(samples: -48_000, sampleRate: 48_000) == "-0:01.000")
+    }
+}
+
+struct MemoryLocationKindTests {
+    @Test(arguments: [
+        ("TP_Marker", SessionMemoryLocation.Kind.marker),
+        ("TP_Selection", SessionMemoryLocation.Kind.selection),
+        ("TP_None", SessionMemoryLocation.Kind.generalProperties),
+    ])
+    func decodesNativeMemoryLocationKinds(raw: String, kind: SessionMemoryLocation.Kind) throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let json = #"{ "number": 7, "name": "Example", "time_properties": "\#(raw)" }"#
+        let location = try decoder.decode(SessionMemoryLocation.self, from: Data(json.utf8))
+        #expect(location.kind == kind)
     }
 }

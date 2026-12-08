@@ -126,6 +126,6 @@ The port kept every shortcut's behavior except these, which the keymap baselines
 
 No KM action interpreter, no plugin system for commands, no protocols for mocking Accessibility or VoiceOver, no shell commands at runtime except the `tccutil` permission reset (section 8), no telemetry. No buffering of keys pressed before the window title is read (section 3). No caching of watch elements (section 3).
 
-### Marker search
+### Memory Location search
 
-Option + keypad Enter in Mix or Edit opens the searchable marker chooser. It reads Memory Locations through the local Pro Tools Scripting API and searches the name, number, comment and position in each marker result. The chooser reads the Main Counter format when it opens and displays positions in that format. Return recalls the selected marker by number after confirming the session and marker still match.
+Option + keypad Enter in Mix or Edit opens the searchable Memory Location chooser. It reads Memory Locations through the local Pro Tools Scripting API and searches names, numbers, types, comments and any timeline positions. Markers show a position, selections show a range, and General Properties entries show no timeline position. The chooser reads the Main Counter format when it opens and displays positions in that format. Return recalls the selected Memory Location by number after confirming the session and location still match.

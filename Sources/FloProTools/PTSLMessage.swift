@@ -23,7 +23,7 @@ enum PTSLMessage {
             guard header.integers[2] == command else { throw invalidResponse }
             if header.integers[3] == 3 { return fields.bytes[2] ?? Data() }
         }
-        throw FloError.couldNot("read markers using the Pro Tools scripting service")
+        throw FloError.couldNot("read Memory Locations using the Pro Tools scripting service")
     }
 
     private static var invalidResponse: FloError { .unexpectedValue("the Pro Tools scripting response") }

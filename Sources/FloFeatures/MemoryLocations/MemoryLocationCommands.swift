@@ -1,0 +1,44 @@
+import Foundation
+import FloEngine
+import FloProTools
+import FloSystem
+
+enum MemoryLocationCommands {
+    @MainActor
+    static var search: Command {
+        Command("markers.search", "Find and Recall Memory Location", summary: "Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format. Return recalls the selected Memory Location.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
+            let proTools = try ProToolsApp.running()
+            let search = try await MemoryLocationSearch.open(in: proTools)
+            let results = search.results
+            guard !results.isEmpty else {
+                try await VoiceOver.say("No Memory Locations in this session.")
+                return
+            }
+            try await proTools.waitUntilFront()
+            let request = Chooser.Request(title: "Find Memory Location", prompt: "Memory Locations", items: results.map(row), okTitle: "Recall", allowsMultipleSelection: false, searchLabel: "Search Memory Locations")
+            guard let selected = await Chooser.choose(request).first else { return }
+            try await proTools.waitUntilFront()
+            try await search.recall(results[selected].location)
+        }
+    }
+
+    private static func row(_ entry: MemoryLocationSearch.Result) -> String {
+        let location = entry.location
+        var result = switch location.kind {
+        case .marker: "\(location.name), marker \(location.number)"
+        case .selection: "\(location.name), selection \(location.number)"
+        default: "\(location.name), Memory Location \(location.number), General Properties"
+        }
+        if let comment = location.comments, !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            result += ". Comment: \(comment)"
+        }
+        if let start = entry.position, !start.isEmpty {
+            if let end = entry.endPosition, !end.isEmpty {
+                result += ". From \(start) to \(end)"
+            } else {
+                result += ". Position: \(start)"
+            }
+        }
+        return result
+    }
+}

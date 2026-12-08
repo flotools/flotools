@@ -1,24 +1,35 @@
 import FloSystem
 import Foundation
 
-/// A marker returned by GetMemoryLocations. Only marker records are recallable here.
-public struct SessionMarker: Decodable, Equatable, Sendable {
+/// A saved marker, selection or set of general properties returned by GetMemoryLocations.
+public struct SessionMemoryLocation: Decodable, Equatable, Sendable {
     public let number: Int
     public let name: String
     fileprivate let startTime: String?
+    fileprivate let endTime: String?
     public let comments: String?
     private let timeProperties: String?
 
-    fileprivate var isMarker: Bool {
-        ["TP_Marker", "TProperties_Marker", "Marker"].contains(timeProperties ?? "")
+    public enum Kind: Sendable {
+        case marker, selection, generalProperties
+    }
+
+    public var kind: Kind? {
+        switch timeProperties {
+        case "TP_Marker", "TProperties_Marker", "Marker": .marker
+        case "TP_Selection", "TProperties_Selection", "Selection": .selection
+        case "TP_None", "TProperties_None", "None": .generalProperties
+        default: nil
+        }
     }
 }
 
-/// One scripting connection for the lifetime of a marker chooser.
-public actor MarkerSearch {
+/// One scripting connection for the lifetime of the Memory Location chooser.
+public actor MemoryLocationSearch {
     public struct Result: Sendable {
-        public let marker: SessionMarker
+        public let location: SessionMemoryLocation
         public let position: String?
+        public let endPosition: String?
     }
 
     private enum Command: UInt64 {
@@ -65,7 +76,7 @@ public actor MarkerSearch {
         let convertedLocation: Location
     }
     private struct Locations: Decodable {
-        let memoryLocations: [SessionMarker]?
+        let memoryLocations: [SessionMemoryLocation]?
     }
 
     private let connectionID: String
@@ -80,52 +91,54 @@ public actor MarkerSearch {
         self.results = results
     }
 
-    public static func open(in proTools: ProToolsApp) async throws -> MarkerSearch {
+    public static func open(in proTools: ProToolsApp) async throws -> MemoryLocationSearch {
         try Task.checkCancellation()
         let registration: Registration = try request(.registerConnection, body: [
             "company_name": "Flo Tools", "application_name": "Flo Tools",
         ])
         let connectionID = registration.sessionId
         let path = try currentSession(in: connectionID)
-        let markers = try readMarkers(in: connectionID)
-        let results = try await markers.isEmpty ? [] : timedResults(markers, in: connectionID)
+        let locations = try readLocations(in: connectionID)
+        let results = try await locations.isEmpty ? [] : timedResults(locations, in: connectionID)
         guard try currentSession(in: connectionID) == path else {
-            throw FloError.couldNot("read markers because the Pro Tools session changed")
+            throw FloError.couldNot("read Memory Locations because the Pro Tools session changed")
         }
-        return MarkerSearch(connectionID: connectionID, sessionPath: path, proTools: proTools, results: results)
+        return MemoryLocationSearch(connectionID: connectionID, sessionPath: path, proTools: proTools, results: results)
     }
 
-    public func recall(_ marker: SessionMarker) throws {
+    public func recall(_ location: SessionMemoryLocation) throws {
         try Task.checkCancellation()
         guard proTools.isRunning,
               try Self.currentSession(in: connectionID) == sessionPath,
-              try Self.readMarkers(in: connectionID).contains(marker),
+              try Self.readLocations(in: connectionID).contains(location),
               try Self.currentSession(in: connectionID) == sessionPath else {
-            throw FloError.couldNot("jump to the marker because the session or marker changed")
+            throw FloError.couldNot("recall the Memory Location because the session or location changed")
         }
-        _ = try Self.send(.selectMemoryLocation, body: ["number": marker.number], sessionID: connectionID)
+        _ = try Self.send(.selectMemoryLocation, body: ["number": location.number], sessionID: connectionID)
     }
 
-    private static func timedResults(_ markers: [SessionMarker], in sessionID: String) async throws -> [Result] {
+    private static func timedResults(_ locations: [SessionMemoryLocation], in sessionID: String) async throws -> [Result] {
         let format = try mainCounterFormat(in: sessionID)
         let sampleRate = try format == .minutesSeconds ? sessionSampleRate(in: sessionID) : nil
-        return try await withThrowingTaskGroup(of: (Int, String?).self) { group in
-            var positions = Array<String?>(repeating: nil, count: markers.count)
+        return try await withThrowingTaskGroup(of: (Int, Result).self) { group in
+            var results = locations.map { Result(location: $0, position: nil, endPosition: nil) }
             // Bound simultaneous requests so even large sessions leave Pro Tools responsive.
-            for (index, marker) in markers.enumerated() {
-                if index >= 4, let (completedIndex, position) = try await group.next() {
-                    positions[completedIndex] = position
+            for (index, location) in locations.enumerated() where location.kind != .generalProperties {
+                if index >= 4, let (completedIndex, result) = try await group.next() {
+                    results[completedIndex] = result
                 }
                 try Task.checkCancellation()
                 group.addTask {
-                    let position = try markerPosition(marker.startTime, format: format, sampleRate: sampleRate, sessionID: sessionID)
-                    return (index, position)
+                    let position = try formatPosition(location.startTime, format: format, sampleRate: sampleRate, sessionID: sessionID)
+                    let end = location.kind == .selection ? location.endTime : nil
+                    let endPosition = try formatPosition(end, format: format, sampleRate: sampleRate, sessionID: sessionID)
+                    return (index, Result(location: location, position: position, endPosition: endPosition))
                 }
             }
-            for try await (index, position) in group {
-                positions[index] = position
+            for try await (index, result) in group {
+                results[index] = result
             }
-            return zip(markers, positions).map { Result(marker: $0.0, position: $0.1) }
+            return results
         }
     }
 
@@ -137,7 +150,7 @@ public actor MarkerSearch {
             }
             return format
         } catch let error as FloError {
-            Log.info(.engine, "Using Minutes:Seconds for marker positions: \(error)")
+            Log.info(.engine, "Using Minutes:Seconds for Memory Location positions: \(error)")
             return .minutesSeconds
         }
     }
@@ -151,7 +164,7 @@ public actor MarkerSearch {
         return hertz
     }
 
-    private static func markerPosition(_ start: String?, format: PositionFormat, sampleRate: Int32?, sessionID: String) throws -> String? {
+    private static func formatPosition(_ start: String?, format: PositionFormat, sampleRate: Int32?, sessionID: String) throws -> String? {
         try Task.checkCancellation()
         guard let start, !start.isEmpty else { return nil }
 
@@ -167,7 +180,7 @@ public actor MarkerSearch {
             ], sessionID: sessionID)
             return conversion.convertedLocation.location.trimmingCharacters(in: .whitespaces)
         } catch let error as FloError {
-            Log.info(.engine, "Could not convert a marker position: \(error)")
+            Log.info(.engine, "Could not convert a Memory Location position: \(error)")
             return nil
         }
     }
@@ -188,11 +201,11 @@ public actor MarkerSearch {
         return session.sessionPath.path
     }
 
-    private static func readMarkers(in sessionID: String) throws -> [SessionMarker] {
+    private static func readLocations(in sessionID: String) throws -> [SessionMemoryLocation] {
         let list: Locations = try request(.getMemoryLocations, body: [
             "pagination_request": ["limit": 0, "offset": 0],
         ], sessionID: sessionID)
-        return (list.memoryLocations ?? []).filter(\.isMarker).sorted { $0.number < $1.number }
+        return (list.memoryLocations ?? []).filter { $0.kind != nil }.sorted { $0.number < $1.number }
     }
 
     private static func request<Response: Decodable>(_ command: Command, body: [String: Any] = [:], sessionID: String? = nil) throws -> Response {
@@ -249,7 +262,7 @@ public actor MarkerSearch {
         do {
             return try PTSLMessage.completedResponse(response, command: command.rawValue)
         } catch {
-            if command == .selectMemoryLocation { throw FloError.couldNot("jump to the marker in Pro Tools") }
+            if command == .selectMemoryLocation { throw FloError.couldNot("recall the Memory Location in Pro Tools") }
             throw error
         }
     }
