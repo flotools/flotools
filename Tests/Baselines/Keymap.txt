@@ -190,7 +190,7 @@ Opt+K | any Pro Tools window | floTools.toggleInputMonitor | run | "Toggle Input
 Opt+Keypad 7 | any Pro Tools window | floTools.speakToggleMetronome | tap/hold, sound before hold | "Speak/Toggle Metronome"
 Opt+Keypad 8 | any Pro Tools window | floTools.speakToggleCountIn | tap/hold, sound before hold | "Speak/Toggle Count In"
 Opt+Keypad 9 | any Pro Tools window | floTools.speakToggleMidiMerge | tap/hold, sound before hold | "Speak/Toggle MIDI Merge"
-Opt+Keypad Enter | Pro Tools session windows | markers.search | run | "Search and Recall Memory Location"
+Opt+Keypad Enter | Pro Tools session windows | markers.search | run | "Search and Recall Memory Locations"
 Opt+L | any Pro Tools window | floTools.speakToggleLoopRecord | tap/hold, sound before hold | "Speak/Toggle Loop Record"
 Opt+Left | Batch Fades | batchFades.previousCrossfadeInShapeCurve | run | "Previous Crossfade In Shape Curve"
 Opt+Left | Crossfade | crossfade.previousCrossfadeInShapeCurve | run | "Previous Crossfade In Shape Curve"
