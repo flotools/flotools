@@ -5,7 +5,7 @@ import Foundation
 public struct SessionMarker: Decodable, Equatable, Sendable {
     public let number: Int
     public let name: String
-    public let startTime: String?
+    fileprivate let startTime: String?
     public let comments: String?
     private let timeProperties: String?
 
@@ -16,17 +16,29 @@ public struct SessionMarker: Decodable, Equatable, Sendable {
 
 /// One scripting connection for the lifetime of a marker chooser.
 public actor MarkerSearch {
+    public struct Result: Sendable {
+        public let marker: SessionMarker
+        public let position: String?
+    }
+
     private enum Command: UInt64 {
+        case getSessionSampleRate = 35
         case getSessionPath = 43
         case getMemoryLocations = 69
         case registerConnection = 70
         case selectMemoryLocation = 84
+        case getTimeAsType = 118
     }
 
     private struct Registration: Decodable { let sessionId: String }
     private struct Session: Decodable {
         struct File: Decodable { let path: String }
         let sessionPath: File
+    }
+    private struct SampleRate: Decodable { let sampleRate: String }
+    private struct ConvertedTime: Decodable {
+        struct Location: Decodable { let location: String }
+        let convertedLocation: Location
     }
     private struct Locations: Decodable {
         let memoryLocations: [SessionMarker]?
@@ -35,13 +47,13 @@ public actor MarkerSearch {
     private let connectionID: String
     private let sessionPath: String
     private let proTools: ProToolsApp
-    public nonisolated let markers: [SessionMarker]
+    public nonisolated let results: [Result]
 
-    private init(connectionID: String, sessionPath: String, proTools: ProToolsApp, markers: [SessionMarker]) {
+    private init(connectionID: String, sessionPath: String, proTools: ProToolsApp, results: [Result]) {
         self.connectionID = connectionID
         self.sessionPath = sessionPath
         self.proTools = proTools
-        self.markers = markers
+        self.results = results
     }
 
     public static func open(in proTools: ProToolsApp) async throws -> MarkerSearch {
@@ -52,10 +64,11 @@ public actor MarkerSearch {
         let connectionID = registration.sessionId
         let path = try currentSession(in: connectionID)
         let markers = try readMarkers(in: connectionID)
+        let results = try markers.isEmpty ? [] : timedResults(markers, in: connectionID)
         guard try currentSession(in: connectionID) == path else {
             throw FloError.couldNot("read markers because the Pro Tools session changed")
         }
-        return MarkerSearch(connectionID: connectionID, sessionPath: path, proTools: proTools, markers: markers)
+        return MarkerSearch(connectionID: connectionID, sessionPath: path, proTools: proTools, results: results)
     }
 
     public func recall(_ marker: SessionMarker) throws {
@@ -67,6 +80,44 @@ public actor MarkerSearch {
             throw FloError.couldNot("jump to the marker because the session or marker changed")
         }
         _ = try Self.send(.selectMemoryLocation, body: ["number": marker.number], sessionID: connectionID)
+    }
+
+    private static func timedResults(_ markers: [SessionMarker], in sessionID: String) throws -> [Result] {
+        let rate: SampleRate = try request(.getSessionSampleRate, sessionID: sessionID)
+        guard let hertz = rate.sampleRate.split(separator: "_").last.flatMap({ Int32($0) }),
+              hertz > 0 else {
+            throw FloError.unexpectedValue("the Pro Tools session sample rate")
+        }
+        return try markers.map { marker in
+            let position: String?
+            if let start = marker.startTime, let samples = Int64(start) {
+                position = minutesAndSeconds(samples: samples, sampleRate: hertz)
+            } else if let start = marker.startTime, !start.isEmpty {
+                do {
+                    let conversion: ConvertedTime = try request(.getTimeAsType, body: [
+                        "location": ["location": start, "time_type": "TLType_BarsBeats"],
+                        "time_type": "TLType_MinSecs",
+                    ], sessionID: sessionID)
+                    position = conversion.convertedLocation.location.trimmingCharacters(in: .whitespaces)
+                } catch let error as FloError {
+                    Log.info(.engine, "Could not convert a marker position: \(error)")
+                    position = nil
+                }
+            } else {
+                position = nil
+            }
+            return Result(marker: marker, position: position)
+        }
+    }
+
+    /// Matches the Pro Tools Minutes:Seconds ruler, including milliseconds.
+    static func minutesAndSeconds(samples: Int64, sampleRate: Int32) -> String {
+        let rate = UInt64(sampleRate)
+        let count = samples.magnitude
+        let wholeSeconds = count / rate
+        let milliseconds = count % rate * 1_000 / rate
+        let sign = samples < 0 ? "-" : ""
+        return sign + "\(wholeSeconds / 60):" + String(format: "%02llu.%03llu", wholeSeconds % 60, milliseconds)
     }
 
     private static func currentSession(in sessionID: String) throws -> String {

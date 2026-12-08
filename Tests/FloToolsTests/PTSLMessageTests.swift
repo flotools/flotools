@@ -22,3 +22,12 @@ struct PTSLMessageTests {
         return Data([0, 0, 0, 0, UInt8(payload.count)]) + payload
     }
 }
+
+struct MarkerTimeTests {
+    @Test func formatsSamplesInProToolsMinutesAndSeconds() {
+        #expect(MarkerSearch.minutesAndSeconds(samples: 345_228, sampleRate: 44_100) == "0:07.828")
+        #expect(MarkerSearch.minutesAndSeconds(samples: 44_099, sampleRate: 44_100) == "0:00.999")
+        #expect(MarkerSearch.minutesAndSeconds(samples: 2_880_000, sampleRate: 48_000) == "1:00.000")
+        #expect(MarkerSearch.minutesAndSeconds(samples: -48_000, sampleRate: 48_000) == "-0:01.000")
+    }
+}

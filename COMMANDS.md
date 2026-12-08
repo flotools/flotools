@@ -168,7 +168,7 @@ Every key works only while Pro Tools is in front, and only in the windows listed
 
 | Keys | Command | Windows | What it does |
 | --- | --- | --- | --- |
-| `Opt+Keypad Enter` | Find and Jump to Marker | Mix, Edit | Filters session markers as you type. Results include the marker number, comment and timeline position. Return jumps to the selected marker. |
+| `Opt+Keypad Enter` | Find and Jump to Marker | Mix, Edit | Filters session markers as you type. Results include the marker number, comment and timeline position in minutes and seconds. Return jumps to the selected marker. |
 
 ## New Tracks dialog
 
