@@ -168,7 +168,7 @@ Every key works only while Pro Tools is in front, and only in the windows listed
 
 | Keys | Command | Windows | What it does |
 | --- | --- | --- | --- |
-| `Opt+Keypad Enter` | Find and Recall Memory Location | Mix, Edit | Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format. Return recalls the selected Memory Location. |
+| `Opt+Keypad Enter` | Find and Recall Memory Location | Mix, Edit | Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format, followed by saved settings. Return recalls the selected Memory Location. |
 
 ## New Tracks dialog
 

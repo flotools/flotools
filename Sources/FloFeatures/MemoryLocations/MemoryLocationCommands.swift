@@ -6,7 +6,7 @@ import FloSystem
 enum MemoryLocationCommands {
     @MainActor
     static var search: Command {
-        Command("markers.search", "Find and Recall Memory Location", summary: "Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format. Return recalls the selected Memory Location.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
+        Command("markers.search", "Find and Recall Memory Location", summary: "Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format, followed by saved settings. Return recalls the selected Memory Location.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
             let proTools = try ProToolsApp.running()
             let search = try await MemoryLocationSearch.open(in: proTools)
             let results = search.results
@@ -22,7 +22,7 @@ enum MemoryLocationCommands {
         }
     }
 
-    private static func row(_ entry: MemoryLocationSearch.Result) -> String {
+    static func row(_ entry: MemoryLocationSearch.Result) -> String {
         let location = entry.location
         var result = switch location.kind {
         case .marker: "\(location.name), marker \(location.number)"
@@ -39,6 +39,23 @@ enum MemoryLocationCommands {
                 result += ". Position: \(start)"
             }
         }
+        if let properties = location.generalProperties {
+            let settings = savedSettings.compactMap { flag, name in
+                properties[keyPath: flag] == true ? name : nil
+            }
+            if !settings.isEmpty {
+                result += ". Recalls " + settings.joined(separator: ", ")
+            }
+        }
         return result
     }
+
+    private static var savedSettings: [(KeyPath<SessionMemoryLocation.GeneralProperties, Bool?>, String)] { [
+        (\.trackVisibility, "track show/hide"),
+        (\.trackHeights, "track heights"),
+        (\.zoomSettings, "zoom"),
+        (\.prePostRollTimes, "pre-roll and post-roll times"),
+        (\.groupEnables, "enabled groups"),
+        (\.windowConfiguration, "window configuration"),
+    ] }
 }

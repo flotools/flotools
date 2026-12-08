@@ -8,7 +8,18 @@ public struct SessionMemoryLocation: Decodable, Equatable, Sendable {
     fileprivate let startTime: String?
     fileprivate let endTime: String?
     public let comments: String?
+    public let generalProperties: GeneralProperties?
     private let timeProperties: String?
+
+    /// The settings this Memory Location recalls, as reported by Pro Tools.
+    public struct GeneralProperties: Decodable, Equatable, Sendable {
+        public let trackVisibility: Bool?
+        public let trackHeights: Bool?
+        public let zoomSettings: Bool?
+        public let prePostRollTimes: Bool?
+        public let groupEnables: Bool?
+        public let windowConfiguration: Bool?
+    }
 
     public enum Kind: Sendable {
         case marker, selection, generalProperties
