@@ -15,7 +15,7 @@ Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader
 - The KM version is retired. The Swift code is the source of truth; the KM export is a frozen reference.
 - Commands keep their hotkeys and windows unless changed on purpose and recorded in plan.md section 9. `KeymapTests` pins them in `Tests/Baselines/`.
 - Do not port Flo Mouse or Toggle Flo Mouse; it becomes a separate project.
-- VoiceOver speech and VoiceOver cursor reads use Apple events sent directly from Swift (no AppleScript source). Everything touching Pro Tools uses the Accessibility API, not System Events.
+- VoiceOver speech and VoiceOver cursor reads use Apple events sent directly from Swift (no AppleScript source). Use the Accessibility API for Pro Tools UI work. Marker search uses the local Pro Tools Scripting API for Memory Location reads and recall.
 - Spoken text matches the JXA unless there is a stated reason. Unit tests pin it.
 - Target macOS 13 (`Package.swift`, `Resources/Info.plist`), Swift 6 language mode, strict concurrency.
 - Edit only this repository's `dev` branch (formerly `swift`). Exceptions: a release updates `appcast.xml` in `../flotools.github.io`, and testing installs the app in `/Applications`.

@@ -6,7 +6,7 @@ This is the agreed design of the native app, described as the code has it now. I
 
 Flo Tools is a menu bar app that makes Pro Tools usable with VoiceOver by driving it through the Accessibility API. It replaces the Keyboard Maestro (KM) macro library, which is retired. The KM export in `reference/` is a frozen record of how each macro was ported (`reference/macros/INDEX.md`, "Ported" column).
 
-The rules in `AGENTS.md` ("Rules that must not change") apply: hotkeys and windows are kept unless changed on purpose (section 9) and are pinned by `KeymapTests`; Apple events only for VoiceOver; the Accessibility API for everything in Pro Tools; spoken text as in the JXA unless a reason is stated; macOS 13; Swift 6 strict concurrency; Sparkle for updates. Flo Mouse is out of scope and moves to a separate project (owner decision, 2026-11-02).
+The rules in `AGENTS.md` ("Rules that must not change") apply: hotkeys and windows are kept unless changed on purpose (section 9) and are pinned by `KeymapTests`; Apple events only for VoiceOver; the Accessibility API for Pro Tools UI work; spoken text as in the JXA unless a reason is stated; macOS 13; Swift 6 strict concurrency; Sparkle for updates. Flo Mouse is out of scope and moves to a separate project (owner decision, 2026-11-02).
 
 ## 2. Targets and dependency direction
 
@@ -125,3 +125,7 @@ The port kept every shortcut's behavior except these, which the keymap baselines
 ## 10. Not done on purpose
 
 No KM action interpreter, no plugin system for commands, no protocols for mocking Accessibility or VoiceOver, no shell commands at runtime except the `tccutil` permission reset (section 8), no telemetry. No buffering of keys pressed before the window title is read (section 3). No caching of watch elements (section 3).
+
+### Marker search
+
+Option + keypad Enter in Mix or Edit opens the searchable marker chooser. It reads Memory Locations through the local Pro Tools Scripting API and searches the name, number, position and comment in each marker result. Return recalls the selected marker by number after confirming the session and marker still match.

@@ -164,6 +164,12 @@ Every key works only while Pro Tools is in front, and only in the windows listed
 | `Ctrl+Shift+Cmd+P` | Move Selected Tracks Up or Left | Mix, Edit | Moves selected tracks one position earlier in the Track List, including hidden tracks and folders, and speaks the result. Nonadjacent selections gather into one block; folders carry their members, and folder membership follows native dragging. |
 | `Ctrl+Shift+Cmd+;` | Move Selected Tracks Down or Right | Mix, Edit | Moves selected tracks one position later in the Track List, including hidden tracks and folders, and speaks the result. Nonadjacent selections gather into one block; folders carry their members, and folder membership follows native dragging. |
 
+## Markers
+
+| Keys | Command | Windows | What it does |
+| --- | --- | --- | --- |
+| `Opt+Keypad Enter` | Find and Jump to Marker | Mix, Edit | Filters session markers as you type. Results include the marker number, timeline position and comment. Return jumps to the selected marker. |
+
 ## New Tracks dialog
 
 | Keys | Command | Windows | What it does |

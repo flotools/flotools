@@ -17,6 +17,7 @@ public enum FloFeatures {
         ("Settings", SettingToggles.commands),
         ("Counters", Counters.commands),
         ("Tracks", TrackStatus.commands + TrackLists.commands + TrackMovement.commands),
+        ("Markers", [MarkerCommands.search]),
         ("New Tracks dialog", NewTracksAnnouncements.commands),
         ("Fade dialogs", FadeDialogs.commands),
         ("Tabs", SelectedTab.commands),
