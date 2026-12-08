@@ -6,7 +6,7 @@ import FloSystem
 enum MemoryLocationCommands {
     @MainActor
     static var search: Command {
-        Command("markers.search", "Find and Recall Memory Location", summary: "Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format, followed by saved settings. Return recalls the selected Memory Location.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
+        Command("markers.search", "Search and Recall Memory Location", summary: "Filters markers, selections and General Properties as you type. Results include number, type, comment and any timeline position or range in the Main Counter format, followed by saved settings. Return recalls the selected Memory Location.", scope: .mixOrEdit, triggers: [.key("Opt+Keypad Enter")]) { _ in
             let proTools = try ProToolsApp.running()
             let search = try await MemoryLocationSearch.open(in: proTools)
             let results = search.results
@@ -15,7 +15,7 @@ enum MemoryLocationCommands {
                 return
             }
             try await proTools.waitUntilFront()
-            let request = Chooser.Request(title: "Find Memory Location", prompt: "Memory Locations", items: results.map(row), okTitle: "Recall", allowsMultipleSelection: false, searchLabel: "Search Memory Locations")
+            let request = Chooser.Request(title: "Search and Recall Memory Location", prompt: "Memory Locations", items: results.map(row), okTitle: "Recall", allowsMultipleSelection: false, searchLabel: "Search Memory Locations")
             guard let selected = await Chooser.choose(request).first else { return }
             try await proTools.waitUntilFront()
             try await search.recall(results[selected].location)
