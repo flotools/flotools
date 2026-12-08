@@ -66,6 +66,7 @@ import Testing
     static func windows(_ command: Command) -> String {
         switch command.scope {
         case .anyProToolsWindow: "Any"
+        case .sessionWindow: "Pro Tools session windows"
         case .windows(let kinds): KeymapTests.ordered(kinds).map(windowName).joined(separator: ", ")
         case .trackUnderVoiceOverCursor: "Mix, Edit, on a track"
         }

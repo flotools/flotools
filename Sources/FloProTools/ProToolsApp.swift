@@ -123,6 +123,27 @@ public struct ProToolsApp: Sendable {
         try firstWindow(kind, in: AXElement.application(pid: pid)) != nil
     }
 
+    /// Whether the focused window can run a session command. Floating windows
+    /// need an open session too, indicated by a Mix or Edit window in the app.
+    @AccessibilityActor
+    public func permitsSessionCommands(expectedTitle: String? = nil) throws -> Bool {
+        let app = AXElement.application(pid: pid)
+        guard let front = try app.focusedWindow,
+              let title = try front.name,
+              expectedTitle == nil || title == expectedTitle else { return false }
+        let kind = ProToolsWindowKind(title: title)
+        guard ProToolsWindowKind.sessionWindows.contains(kind),
+              try front.role == "AXWindow",
+              try front.bool("AXModal") != true,
+              try front.elements("AXSheets").isEmpty else { return false }
+        let subrole = try front.string("AXSubrole")
+        guard subrole != "AXDialog", subrole != "AXSystemDialog" else { return false }
+        if kind.isTrackWindow { return true }
+        return try app.windows.contains { window in
+            try window.name.map { ProToolsWindowKind(title: $0).isTrackWindow } == true
+        }
+    }
+
     /// Waits until Pro Tools is the front app and has a focused window, such as after one of Flo Tools' own windows gave the focus back. Throws `FloError.notFound` when that takes longer than `limit`.
     public func waitUntilFront(within limit: Duration = .seconds(3)) async throws {
         let deadline = ContinuousClock.now + limit

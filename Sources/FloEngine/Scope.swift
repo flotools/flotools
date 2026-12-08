@@ -5,6 +5,8 @@ public enum Scope: Sendable, Equatable {
     /// Any Pro Tools window, also while no window or no title is known.
     case anyProToolsWindow
     case windows(Set<ProToolsWindowKind>)
+    /// A non-dialog window with an open session, including floating windows.
+    case sessionWindow
     /// The track whose name the VoiceOver cursor is on, in the Mix or Edit window. Only a press can tell, so the engine checks the cursor at each press before it runs the command; when the cursor is not on a track, the key goes to the next command that has it, or on to Pro Tools.
     case trackUnderVoiceOverCursor
 
@@ -15,6 +17,7 @@ public enum Scope: Sendable, Equatable {
         switch self {
         case .anyProToolsWindow: nil
         case .windows(let kinds): kinds
+        case .sessionWindow: ProToolsWindowKind.sessionWindows
         case .trackUnderVoiceOverCursor: [.mix, .edit]
         }
     }
@@ -22,6 +25,7 @@ public enum Scope: Sendable, Equatable {
     /// Whether the front window allows the scope. For `trackUnderVoiceOverCursor` the cursor is checked later, at the press.
     public func applies(to context: FrontContext) -> Bool {
         guard context.bundleID == ProToolsApp.bundleID else { return false }
+        if self == .sessionWindow, !context.permitsSessionCommands { return false }
         guard let kinds = windowKinds else { return true }
         guard let kind = context.proToolsWindowKind else { return false }
         return kinds.contains(kind)
@@ -36,7 +40,7 @@ public enum Scope: Sendable, Equatable {
     var precedence: Int {
         switch self {
         case .anyProToolsWindow: 0
-        case .windows: 1
+        case .windows, .sessionWindow: 1
         case .trackUnderVoiceOverCursor: 2
         }
     }

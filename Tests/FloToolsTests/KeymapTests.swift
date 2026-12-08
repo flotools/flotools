@@ -40,6 +40,19 @@ import Testing
         try Self.compare(Self.bindingLines(FloFeatures.makeEngine()), with: "Keymap.txt")
     }
 
+    @Test func memoryLocationShortcutPassesThroughWithoutANonDialogSessionWindow() {
+        let combo = KeyCombo(literal: "Opt+Keypad Enter")
+        let engine = FloFeatures.makeEngine()
+        for title in ["Mix: Session", "Edit: Session", "Plug-in: EQ3", "Audio Suite: Reverb", "Workspace", "Memory Locations"] {
+            let context = FrontContext(bundleID: Self.proTools, windowTitle: title, permitsSessionCommands: true)
+            #expect(engine.activeCombos(in: context).contains(combo), Comment(rawValue: title))
+        }
+        for title in [nil, "Dashboard", "Workspace", "Save Session", "New Tracks", "Plug-in: EQ3"] as [String?] {
+            let context = FrontContext(bundleID: Self.proTools, windowTitle: title, permitsSessionCommands: false)
+            #expect(!engine.activeCombos(in: context).contains(combo), Comment(rawValue: title ?? "No window"))
+        }
+    }
+
     /// A key whose first command is for the track under the VoiceOver cursor lists the next one too, which runs off a track, as "first else next".
     @Test func routingMatchesBaseline() throws {
         let engine = FloFeatures.makeEngine()
@@ -108,6 +121,7 @@ import Testing
     static func scope(_ scope: Scope) -> String {
         switch scope {
         case .anyProToolsWindow: "any Pro Tools window"
+        case .sessionWindow: "Pro Tools session windows"
         case .windows(let kinds): ordered(kinds).map(\.description).joined(separator: ", ")
         case .trackUnderVoiceOverCursor: "track under VoiceOver cursor"
         }

@@ -6,14 +6,17 @@ import FloSystem
 public struct FrontContext: Equatable, Sendable, CustomStringConvertible {
     public var bundleID: String?
     public var windowTitle: String?
+    /// A non-dialog Pro Tools window with an open session.
+    public var permitsSessionCommands: Bool
     /// Changes whenever another window of the app gets the focus, so a focus change between windows with the same title is a change of context. 0 when unknown.
     public var windowNumber: Int
     /// The front app's process, so a run accepted for one Pro Tools process does not start in another. 0 when unknown.
     public var processID: pid_t
 
-    public init(bundleID: String? = nil, windowTitle: String? = nil, windowNumber: Int = 0, processID: pid_t = 0) {
+    public init(bundleID: String? = nil, windowTitle: String? = nil, windowNumber: Int = 0, processID: pid_t = 0, permitsSessionCommands: Bool = false) {
         self.bundleID = bundleID
         self.windowTitle = windowTitle
+        self.permitsSessionCommands = permitsSessionCommands
         self.windowNumber = windowNumber
         self.processID = processID
     }
@@ -210,14 +213,21 @@ public final class ContextMonitor {
         guard let observer = windowObserver else { return }
         let context = current
         Task { @MainActor in
-            let (window, observing, failure): (FocusedWindow?, Bool, String?) = await Task { @AccessibilityActor in
-                guard context.processID > 0 else { return (FocusedWindow(title: nil, number: 0), false, nil) }
+            let (window, observing, permitsSessionCommands, failure): (FocusedWindow?, Bool, Bool, String?) = await Task { @AccessibilityActor in
+                guard context.processID > 0 else { return (FocusedWindow(title: nil, number: 0), false, false, nil) }
                 do {
                     let window = try observer.focusedWindow(pid: context.processID)
-                    return (window, observer.isObserving(pid: context.processID), nil)
+                    let permitsSessionCommands: Bool
+                    if context.bundleID == ProToolsApp.bundleID, let title = window.title {
+                        let app = ProToolsApp(pid: context.processID)
+                        permitsSessionCommands = (try? app.permitsSessionCommands(expectedTitle: title)) == true
+                    } else {
+                        permitsSessionCommands = false
+                    }
+                    return (window, observer.isObserving(pid: context.processID), permitsSessionCommands, nil)
                 } catch {
                     // Reported as not observing, so the poll tries again even when no further notification comes.
-                    return (nil, false, "\(error)")
+                    return (nil, false, false, "\(error)")
                 }
             }.value
             self.logReadOutcome(pid: context.processID, failure: failure)
@@ -229,6 +239,7 @@ public final class ContextMonitor {
                 // A failed read makes the window unknown rather than keeping the last one: the read may have been for a window change, and keys must not run commands for a window that is no longer in front. Unknown, window-specific keys pass through until a read works.
                 var updated = context
                 updated.windowTitle = window?.title
+                updated.permitsSessionCommands = permitsSessionCommands
                 updated.windowNumber = window?.number ?? 0
                 self.publish(updated)
             case .readAgain(let next):

@@ -45,6 +45,10 @@ public enum ProToolsWindowKind: Sendable, Hashable, CustomStringConvertible {
         }
     }
 
+    /// Session commands can also run from floating windows. Pro Tools gives
+    /// several built-in dialogs ordinary window titles, so exclude those here.
+    public static let sessionWindows: Set<Self> = [.mix, .edit, .plugIn, .audioSuite, .other]
+
     /// Whether this is the Mix or Edit window, which Close All Floating Windows keeps open.
     public var isTrackWindow: Bool { self == .mix || self == .edit }
 
