@@ -128,4 +128,4 @@ No KM action interpreter, no plugin system for commands, no protocols for mockin
 
 ### Marker search
 
-Option + keypad Enter in Mix or Edit opens the searchable marker chooser. It reads Memory Locations through the local Pro Tools Scripting API and searches the name, number, comment and Minutes:Seconds position in each marker result. Return recalls the selected marker by number after confirming the session and marker still match.
+Option + keypad Enter in Mix or Edit opens the searchable marker chooser. It reads Memory Locations through the local Pro Tools Scripting API and searches the name, number, comment and position in each marker result. The chooser reads the Main Counter format when it opens and displays positions in that format. Return recalls the selected marker by number after confirming the session and marker still match.

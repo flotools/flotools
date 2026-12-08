@@ -24,6 +24,17 @@ struct PTSLMessageTests {
 }
 
 struct MarkerTimeTests {
+    @Test(arguments: [
+        ("BarsBeats", "TLType_BarsBeats"),
+        ("TOOptions_MinSecs", "TLType_MinSecs"),
+        ("TLType_TimeCode", "TLType_TimeCode"),
+        ("FeetFrames", "TLType_FeetFrames"),
+        ("Samples", "TLType_Samples"),
+    ])
+    func acceptsCurrentAndLegacyCounterFormats(setting: String, scriptingType: String) {
+        #expect(MarkerSearch.PositionFormat(setting: setting)?.scriptingType == scriptingType)
+    }
+
     @Test func formatsSamplesInProToolsMinutesAndSeconds() {
         #expect(MarkerSearch.minutesAndSeconds(samples: 345_228, sampleRate: 44_100) == "0:07.828")
         #expect(MarkerSearch.minutesAndSeconds(samples: 44_099, sampleRate: 44_100) == "0:00.999")

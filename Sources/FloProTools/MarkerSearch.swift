@@ -27,6 +27,7 @@ public actor MarkerSearch {
         case getMemoryLocations = 69
         case registerConnection = 70
         case selectMemoryLocation = 84
+        case getMainCounterFormat = 102
         case getTimeAsType = 118
     }
 
@@ -34,6 +35,29 @@ public actor MarkerSearch {
     private struct Session: Decodable {
         struct File: Decodable { let path: String }
         let sessionPath: File
+    }
+    enum PositionFormat: String, Sendable {
+        case barsBeats = "BarsBeats"
+        case minutesSeconds = "MinSecs"
+        case timecode = "TimeCode"
+        case feetFrames = "FeetFrames"
+        case samples = "Samples"
+
+        init?(setting: String?) {
+            guard let setting else { return nil }
+            for prefix in ["TLType_", "TOOptions_"] where setting.hasPrefix(prefix) {
+                self.init(rawValue: String(setting.dropFirst(prefix.count)))
+                return
+            }
+            self.init(rawValue: setting)
+        }
+
+        var scriptingType: String { "TLType_" + rawValue }
+    }
+
+    private struct CounterFormat: Decodable {
+        let currentSetting: String?
+        let currentType: String?
     }
     private struct SampleRate: Decodable { let sampleRate: String }
     private struct ConvertedTime: Decodable {
@@ -64,7 +88,7 @@ public actor MarkerSearch {
         let connectionID = registration.sessionId
         let path = try currentSession(in: connectionID)
         let markers = try readMarkers(in: connectionID)
-        let results = try markers.isEmpty ? [] : timedResults(markers, in: connectionID)
+        let results = try await markers.isEmpty ? [] : timedResults(markers, in: connectionID)
         guard try currentSession(in: connectionID) == path else {
             throw FloError.couldNot("read markers because the Pro Tools session changed")
         }
@@ -82,31 +106,69 @@ public actor MarkerSearch {
         _ = try Self.send(.selectMemoryLocation, body: ["number": marker.number], sessionID: connectionID)
     }
 
-    private static func timedResults(_ markers: [SessionMarker], in sessionID: String) throws -> [Result] {
+    private static func timedResults(_ markers: [SessionMarker], in sessionID: String) async throws -> [Result] {
+        let format = try mainCounterFormat(in: sessionID)
+        let sampleRate = try format == .minutesSeconds ? sessionSampleRate(in: sessionID) : nil
+        return try await withThrowingTaskGroup(of: (Int, String?).self) { group in
+            var positions = Array<String?>(repeating: nil, count: markers.count)
+            // Bound simultaneous requests so even large sessions leave Pro Tools responsive.
+            for (index, marker) in markers.enumerated() {
+                if index >= 4, let (completedIndex, position) = try await group.next() {
+                    positions[completedIndex] = position
+                }
+                try Task.checkCancellation()
+                group.addTask {
+                    let position = try markerPosition(marker.startTime, format: format, sampleRate: sampleRate, sessionID: sessionID)
+                    return (index, position)
+                }
+            }
+            for try await (index, position) in group {
+                positions[index] = position
+            }
+            return zip(markers, positions).map { Result(marker: $0.0, position: $0.1) }
+        }
+    }
+
+    private static func mainCounterFormat(in sessionID: String) throws -> PositionFormat {
+        do {
+            let response: CounterFormat = try request(.getMainCounterFormat, sessionID: sessionID)
+            guard let format = PositionFormat(setting: response.currentType) ?? PositionFormat(setting: response.currentSetting) else {
+                throw FloError.unexpectedValue("the Pro Tools Main Counter format")
+            }
+            return format
+        } catch let error as FloError {
+            Log.info(.engine, "Using Minutes:Seconds for marker positions: \(error)")
+            return .minutesSeconds
+        }
+    }
+
+    private static func sessionSampleRate(in sessionID: String) throws -> Int32 {
         let rate: SampleRate = try request(.getSessionSampleRate, sessionID: sessionID)
         guard let hertz = rate.sampleRate.split(separator: "_").last.flatMap({ Int32($0) }),
               hertz > 0 else {
             throw FloError.unexpectedValue("the Pro Tools session sample rate")
         }
-        return try markers.map { marker in
-            let position: String?
-            if let start = marker.startTime, let samples = Int64(start) {
-                position = minutesAndSeconds(samples: samples, sampleRate: hertz)
-            } else if let start = marker.startTime, !start.isEmpty {
-                do {
-                    let conversion: ConvertedTime = try request(.getTimeAsType, body: [
-                        "location": ["location": start, "time_type": "TLType_BarsBeats"],
-                        "time_type": "TLType_MinSecs",
-                    ], sessionID: sessionID)
-                    position = conversion.convertedLocation.location.trimmingCharacters(in: .whitespaces)
-                } catch let error as FloError {
-                    Log.info(.engine, "Could not convert a marker position: \(error)")
-                    position = nil
-                }
-            } else {
-                position = nil
-            }
-            return Result(marker: marker, position: position)
+        return hertz
+    }
+
+    private static func markerPosition(_ start: String?, format: PositionFormat, sampleRate: Int32?, sessionID: String) throws -> String? {
+        try Task.checkCancellation()
+        guard let start, !start.isEmpty else { return nil }
+
+        let input: PositionFormat = Int64(start) == nil ? .barsBeats : .samples
+        if input == format { return start }
+        if let sampleRate, let samples = Int64(start) {
+            return minutesAndSeconds(samples: samples, sampleRate: sampleRate)
+        }
+        do {
+            let conversion: ConvertedTime = try request(.getTimeAsType, body: [
+                "location": ["location": start, "time_type": input.scriptingType],
+                "time_type": format.scriptingType,
+            ], sessionID: sessionID)
+            return conversion.convertedLocation.location.trimmingCharacters(in: .whitespaces)
+        } catch let error as FloError {
+            Log.info(.engine, "Could not convert a marker position: \(error)")
+            return nil
         }
     }
 
