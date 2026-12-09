@@ -9,29 +9,64 @@ public enum TrackMoveResult: Equatable, Sendable {
     case moved(count: Int, position: Int)
 }
 
+enum TrackMovePlacement {
+    case step(TrackMoveDirection)
+    case before(String)
+}
+
 /// A native drag gathers selected tracks into one block, preserving their relative order.
 struct TrackMovePlan: Equatable {
-    let source: ClosedRange<Int>
+    let startRow: Int
+    let dropEdge: TrackMoveDirection
     let neighbor: Int
     let expectedOrder: [Int]
     let expectedSelection: [Int]
 
     init?(count: Int, selected: [Int], direction: TrackMoveDirection) throws {
+        let source = try Self.sourceRange(count: count, selected: selected)
+        let neighbor = direction == .earlier ? source.lowerBound - 1 : source.upperBound + 1
+        guard (0..<count).contains(neighbor) else { return nil }
+        self.init(count: count, selected: selected,
+                  startRow: direction == .earlier ? source.lowerBound : source.upperBound,
+                  neighbor: neighbor, dropEdge: direction)
+    }
+
+    init?(count: Int, selected: [Int], before destination: Int) throws {
+        let source = try Self.sourceRange(count: count, selected: selected)
+        guard (0..<count).contains(destination), !selected.contains(destination) else {
+            throw FloError.unexpectedValue("the Track List destination")
+        }
+        // Grabbing the row directly above the destination leaves too little travel
+        // to start a drag. Use the nearest selected row with adequate travel.
+        let startRow = selected.filter { $0 != destination - 1 }.min {
+            abs(destination - $0) < abs(destination - $1)
+        } ?? source.lowerBound
+        self.init(count: count, selected: selected, startRow: startRow,
+                  neighbor: destination, dropEdge: .earlier)
+        if expectedOrder == Array(0..<count) { return nil }
+    }
+
+    private init(count: Int, selected: [Int], startRow: Int,
+                 neighbor: Int, dropEdge: TrackMoveDirection) {
+        self.startRow = startRow
+        self.neighbor = neighbor
+        self.dropEdge = dropEdge
+        let chosen = Set(selected)
+        var order = (0..<count).filter { !chosen.contains($0) }
+        let edge = dropEdge == .earlier ? neighbor : neighbor + 1
+        let insertion = edge - selected.prefix { $0 < edge }.count
+        order.insert(contentsOf: selected, at: insertion)
+        expectedOrder = order
+        expectedSelection = Array(insertion..<(insertion + selected.count))
+    }
+
+    private static func sourceRange(count: Int, selected: [Int]) throws -> ClosedRange<Int> {
         guard let first = selected.first, let last = selected.last,
               first >= 0, last >= first, last < count,
               selected == selected.sorted(), Set(selected).count == selected.count else {
             throw FloError.unexpectedValue("the selected Track List row indices")
         }
-        let neighbor = direction == .earlier ? first - 1 : last + 1
-        guard (0..<count).contains(neighbor) else { return nil }
-        self.source = first...last
-        self.neighbor = neighbor
-        let chosen = Set(selected)
-        var order = (0..<count).filter { !chosen.contains($0) }
-        let insertion = direction == .earlier ? neighbor : neighbor + 1 - selected.count
-        order.insert(contentsOf: selected, at: insertion)
-        self.expectedOrder = order
-        self.expectedSelection = Array(insertion..<(insertion + selected.count))
+        return first...last
     }
 
     /// `x` is in the name column, where a press grabs the row.
@@ -58,15 +93,15 @@ struct TrackMovePlan: Equatable {
     }
 }
 
-struct TrackMoveRow: Equatable {
+struct TrackMoveRow: Equatable, Sendable {
     let name: String
     let isShown: Bool
     let folder: TrackMoveFolder?
 }
 
-enum TrackMoveFolder: Equatable { case open, closed }
+enum TrackMoveFolder: Equatable, Sendable { case open, closed }
 
-struct TrackMoveState: Equatable {
+struct TrackMoveState: Equatable, Sendable {
     let rows: [TrackMoveRow]
     let selected: [Int]
     var names: [String] { rows.map(\.name) }
@@ -96,15 +131,44 @@ struct TrackMoveFold: Equatable {
     }
 }
 
+/// A chooser's source selection and destination names, tied to the original window.
+public struct TrackMoveDestinations: Sendable {
+    let reorder: TrackReorder
+    let original: TrackMoveState
+
+    public var hasSelection: Bool { !original.selected.isEmpty }
+
+    public var names: [String] {
+        let selected = Set(original.selected)
+        return original.names.enumerated().compactMap { selected.contains($0.offset) ? nil : $0.element }
+    }
+
+    @AccessibilityActor
+    public func move(before name: String) async throws -> TrackMoveResult {
+        try await reorder.move(.before(name), matching: original)
+    }
+}
+
 extension ProToolsApp {
     @AccessibilityActor
+    public func trackMoveDestinations() throws -> TrackMoveDestinations {
+        let reorder = try trackReorder()
+        return TrackMoveDestinations(reorder: reorder, original: try reorder.snapshotForMove())
+    }
+
+    @AccessibilityActor
     public func moveSelectedTracks(_ direction: TrackMoveDirection) async throws -> TrackMoveResult {
+        try await trackReorder().move(.step(direction))
+    }
+
+    @AccessibilityActor
+    private func trackReorder() throws -> TrackReorder {
         let window = try frontWindow()
         switch try window.name.map(ProToolsWindowKind.init(title:)) {
         case .mix, .edit: break
         default: throw FloError.couldNot("move tracks outside the Mix or Edit window")
         }
         let numbered = try control(.menuItem(menu: "View", .is("Track Number"))).isOn
-        return try await TrackReorder(window: window, pid: pid, numbered: numbered).move(direction)
+        return TrackReorder(window: window, pid: pid, numbered: numbered)
     }
 }

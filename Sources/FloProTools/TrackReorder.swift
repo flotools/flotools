@@ -10,15 +10,24 @@ struct TrackReorder {
 
     private var table: AXElement { get throws { try TrackList.table(in: window) } }
 
-    func move(_ direction: TrackMoveDirection) async throws -> TrackMoveResult {
+    func snapshotForMove() throws -> TrackMoveState {
+        try requireWindow()
         let original = try readSnapshot().state
-        guard !original.selected.isEmpty else { return .noSelection }
         guard Set(original.names).count == original.names.count else {
             throw FloError.couldNot("verify track order because track names are duplicated")
         }
+        return original
+    }
+
+    func move(_ placement: TrackMovePlacement, matching previous: TrackMoveState? = nil) async throws -> TrackMoveResult {
+        let original = try snapshotForMove()
+        if let previous, previous != original {
+            throw FloError.couldNot("move tracks because the Track List changed while choosing a destination")
+        }
+        guard !original.selected.isEmpty else { return .noSelection }
         let openSelected = original.selected.filter { original.rows[$0].folder == .open }.map { original.rows[$0].name }
         guard !openSelected.isEmpty else {
-            return try await performMove(direction)
+            return try await performMove(placement)
         }
         let selection = original.selected.map { original.rows[$0].name }
         var reopen: [String] = []
@@ -33,7 +42,7 @@ struct TrackReorder {
                 folds.append(try TrackMoveFold(before: before.rows, after: readSnapshot().state.rows, name: name))
             }
             try await selectTracks(selection)
-            let result = try await performMove(direction)
+            let result = try await performMove(placement)
             let moved = try readSnapshot().state
             let expectedRows = folds.reduce(moved.rows) { $1.expanding($0) }
             try await reopenFolders(reopen)
@@ -100,17 +109,26 @@ struct TrackReorder {
         guard done else { throw FloError.couldNot("change the track selection; check the selected tracks") }
     }
 
-    private func performMove(_ direction: TrackMoveDirection) async throws -> TrackMoveResult {
+    private func performMove(_ placement: TrackMovePlacement) async throws -> TrackMoveResult {
         let before = try readSnapshot()
         // A collapsed Track List has zero width; the viewport hit test would then find another window area.
         guard try table.requiredFrame(of: "the Track List").width > 4 else {
             throw FloError.couldNot("move tracks while the Track List is hidden")
         }
-        guard let plan = try TrackMovePlan(count: before.state.names.count, selected: before.state.selected, direction: direction) else {
-            return .atBoundary
+        let count = before.state.rows.count
+        let selected = before.state.selected
+        let plan: TrackMovePlan?
+        switch placement {
+        case .step(let direction):
+            plan = try TrackMovePlan(count: count, selected: selected, direction: direction)
+        case .before(let destination):
+            guard let index = before.state.names.firstIndex(of: destination) else {
+                throw FloError.couldNot("move before a destination inside a selected folder")
+            }
+            plan = try TrackMovePlan(count: count, selected: selected, before: index)
         }
-        let source = direction == .earlier ? plan.source.lowerBound : plan.source.upperBound
-        let points = try await dragPoints(source: source, neighbor: plan.neighbor, direction: direction,
+        guard let plan else { return .atBoundary }
+        let points = try await dragPoints(source: plan.startRow, neighbor: plan.neighbor, direction: plan.dropEdge,
                                          original: before.state)
         let expected = TrackMoveState(rows: plan.expectedOrder.map { before.state.rows[$0] }, selected: plan.expectedSelection)
         guard try readSnapshot().state == before.state else {
@@ -230,6 +248,11 @@ struct TrackReorder {
         }
         let height = try rows[source].requiredFrame(of: "the source Track List row").height
         guard height > 4 else { throw FloError.couldNot("measure the Track List row height") }
+        let unscrolled = TrackMovePlan.dragPoints(source: source, neighbor: neighbor, direction: direction,
+                                                  rowHeight: height, x: viewport.midX, viewport: viewport, offset: 0)
+        guard abs(unscrolled.start.y - unscrolled.end.y) < viewport.height - 1 else {
+            throw FloError.couldNot("move tracks this far in one drag; make the Track List taller or choose a closer destination")
+        }
         let x = try nameColumnX(viewport: viewport, button: TrackList.row(rows[source]).selectButton)
         for _ in 0..<8 {
             let offset = try await scrollOffset(viewport: viewport, x: x, rowHeight: height, original: original)

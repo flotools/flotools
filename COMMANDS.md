@@ -163,6 +163,7 @@ Every key works only while Pro Tools is in front, and only in the windows listed
 | `Ctrl+Opt+Shift+L` | List Tracks with Flo Tools | Any | Lists tracks by state, including Native, DSP, DSP Safe, Auto-Enabled DSP and frozen tracks. The second chooser offers actions such as Toggle DSP or Unfreeze. The Native, DSP Safe and Auto-Enabled DSP lists are read-only. |
 | `Ctrl+Shift+Cmd+P` | Move Selected Tracks Up or Left | Mix, Edit | Moves selected tracks one position earlier in the Track List, including hidden tracks and folders, and speaks the result. Nonadjacent selections gather into one block; folders carry their members, and folder membership follows native dragging. |
 | `Ctrl+Shift+Cmd+;` | Move Selected Tracks Down or Right | Mix, Edit | Moves selected tracks one position later in the Track List, including hidden tracks and folders, and speaks the result. Nonadjacent selections gather into one block; folders carry their members, and folder membership follows native dragging. |
+| `Ctrl+Opt+Shift+Cmd+P` | Move Selected Tracks Before | Mix, Edit | Opens a searchable Track List and moves the selected tracks immediately before the chosen track. Speaks the result after verifying the new order. |
 
 ## New Tracks dialog
 

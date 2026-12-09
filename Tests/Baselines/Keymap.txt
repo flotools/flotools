@@ -124,6 +124,7 @@ Ctrl+Opt+Right | track under VoiceOver cursor | inspector.panInstrumentRight | r
 Ctrl+Opt+Shift+Cmd+B | AudioSuite | audioSuite.bypass | run | "Bypass"
 Ctrl+Opt+Shift+Cmd+N | AudioSuite | audioSuite.analyze | run | "Analyze"
 Ctrl+Opt+Shift+Cmd+P | AudioSuite | audioSuite.previewProcessing | run | "Preview Processing"
+Ctrl+Opt+Shift+Cmd+P | Mix, Edit | tracks.moveBefore | run | "Move Selected Tracks Before"
 Ctrl+Opt+Shift+Cmd+R | AudioSuite | audioSuite.render | run | "Render"
 Ctrl+Opt+Shift+L | any Pro Tools window | floTools.listTracksWithFloTools | run | "List Tracks with Flo Tools"
 Ctrl+Opt+Up | track under VoiceOver cursor | inspector.increaseInstrumentVolume | repeats while held | "Increase Instrument Volume"

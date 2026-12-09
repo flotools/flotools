@@ -5,6 +5,25 @@ import FloSystem
 @testable import FloFeatures
 
 @Suite struct TrackMovementTests {
+    @Test func moveBeforeFollowsTrackListOrderInEitherDirection() throws {
+        let earlier = try #require(try TrackMovePlan(count: 8, selected: [4, 6], before: 1))
+        #expect(earlier.expectedOrder == [0, 4, 6, 1, 2, 3, 5, 7])
+        #expect(earlier.expectedSelection == [1, 2])
+        #expect(earlier.neighbor == 1)
+        #expect(earlier.dropEdge == .earlier)
+
+        let later = try #require(try TrackMovePlan(count: 8, selected: [1, 3], before: 7))
+        #expect(later.expectedOrder == [0, 2, 4, 5, 6, 1, 3, 7])
+        #expect(later.expectedSelection == [5, 6])
+        #expect(later.dropEdge == .earlier)
+
+        let between = try #require(try TrackMovePlan(count: 6, selected: [1, 4], before: 2))
+        #expect(between.expectedOrder == [0, 1, 4, 2, 3, 5])
+        #expect(between.startRow == 4)
+        #expect(try TrackMovePlan(count: 6, selected: [1, 2], before: 3) == nil)
+        #expect(throws: FloError.self) { try TrackMovePlan(count: 6, selected: [1, 2], before: 2) }
+    }
+
     @Test func adjacentBlockMovesOnePositionAndRetainsItsOrder() throws {
         let up = try #require(try TrackMovePlan(count: 5, selected: [1, 2], direction: .earlier))
         #expect(up.expectedOrder == [1, 2, 0, 3, 4])

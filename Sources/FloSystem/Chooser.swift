@@ -10,13 +10,15 @@ public enum Chooser {
         public var items: [String]
         public var okTitle: String
         public var allowsMultipleSelection: Bool
+        public var searchLabel: String?
 
-        public init(title: String, prompt: String, items: [String], okTitle: String = "OK", allowsMultipleSelection: Bool = true) {
+        public init(title: String, prompt: String, items: [String], okTitle: String = "OK", allowsMultipleSelection: Bool = true, searchLabel: String? = nil) {
             self.title = title
             self.prompt = prompt
             self.items = items
             self.okTitle = okTitle
             self.allowsMultipleSelection = allowsMultipleSelection
+            self.searchLabel = searchLabel
         }
     }
 
@@ -38,15 +40,18 @@ public enum Chooser {
 
 /// One chooser window. It keeps itself alive until it finishes.
 @MainActor
-private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate {
+private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     private let request: Chooser.Request
     private let table = NSTableView()
+    private var searchField: NSSearchField?
+    private var visibleIndices: [Int]
     private var window: NSWindow?
     private var continuation: CheckedContinuation<[Int], Never>?
     private var finished = false
 
     init(_ request: Chooser.Request) {
         self.request = request
+        visibleIndices = Array(request.items.indices)
     }
 
     func run() async -> [Int] {
@@ -58,7 +63,7 @@ private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSo
             self.window = window
             BorrowedFocus.take()
             window.makeKeyAndOrderFront(nil)
-            window.makeFirstResponder(table)
+            window.makeFirstResponder(searchField as NSView? ?? table)
             if !request.items.isEmpty { table.selectRowIndexes([0], byExtendingSelection: false) }
         }
     }
@@ -68,31 +73,62 @@ private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSo
         finished = true
         window?.delegate = nil
         window?.close()
-        BorrowedFocus.giveBack()
+        if window != nil { BorrowedFocus.giveBack() }
         continuation?.resume(returning: indices)
         continuation = nil
     }
 
-    @objc private func ok() { finish(with: table.selectedRowIndexes.sorted()) }
+    @objc private func ok() {
+        let indices = table.selectedRowIndexes.map { visibleIndices[$0] }
+        if searchField == nil || !indices.isEmpty { finish(with: indices) }
+    }
     @objc private func cancel() { finish(with: []) }
 
     /// The close button cancels.
     func windowWillClose(_ notification: Notification) { finish(with: []) }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { request.items.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { visibleIndices.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        NSTextField(labelWithString: request.items[row])
+        let text = request.items[visibleIndices[row]]
+        let label = NSTextField(labelWithString: text)
+        if searchField != nil { label.toolTip = text }
+        return label
     }
 
     /// Typing a name moves to it, as in `choose from list`.
     func tableView(_ tableView: NSTableView, typeSelectStringFor tableColumn: NSTableColumn?, row: Int) -> String? {
-        request.items[row]
+        request.items[visibleIndices[row]]
     }
 
     /// The first item that starts with the typed text. NSTableView's own search starts after the selected row, so typing the name of the selected item moved away from it (checked live 2026-11-02).
     func tableView(_ tableView: NSTableView, nextTypeSelectMatchFromRow startRow: Int, toRow endRow: Int, for searchString: String) -> Int {
-        Chooser.firstMatch(searchString, in: request.items) ?? -1
+        Chooser.firstMatch(searchString, in: visibleIndices.map { request.items[$0] }) ?? -1
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        guard let searchField else { return }
+        let terms = searchField.stringValue.split(whereSeparator: \.isWhitespace)
+        visibleIndices = request.items.indices.filter { index in
+            let text = request.items[index]
+            return terms.allSatisfy { text.localizedStandardContains(String($0)) }
+        }
+        table.reloadData()
+        if !visibleIndices.isEmpty {
+            table.selectRowIndexes([0], byExtendingSelection: false)
+            table.scrollRowToVisible(0)
+        }
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        switch commandSelector {
+        case #selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveUp(_:)):
+            if !visibleIndices.isEmpty { window?.makeFirstResponder(table) }
+        case #selector(NSResponder.insertNewline(_:)): ok()
+        case #selector(NSResponder.cancelOperation(_:)): cancel()
+        default: return false
+        }
+        return true
     }
 
     private func makeWindow() -> NSWindow {
@@ -111,7 +147,18 @@ private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSo
         let prompt = NSTextField(wrappingLabelWithString: request.prompt)
         let buttons = NSStackView.confirmationButtons(okTitle: request.okTitle, target: self, confirm: #selector(ok), cancel: #selector(cancel))
 
-        return NSWindow.floating(title: request.title, views: [prompt, scroll, buttons], alignment: .leading, delegate: self)
+        guard let searchLabel = request.searchLabel else {
+            return NSWindow.floating(title: request.title, views: [prompt, scroll, buttons], alignment: .leading, delegate: self)
+        }
+        let search = NSSearchField()
+        search.delegate = self
+        search.placeholderString = searchLabel
+        search.setAccessibilityLabel(searchLabel)
+        searchField = search
+        let window = NSWindow.floating(title: request.title, views: [search, scroll, buttons], alignment: .leading, delegate: self)
+        search.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
+        search.nextKeyView = table
+        return window
     }
 }
 
