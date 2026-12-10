@@ -62,12 +62,12 @@ struct MemoryLocationKindTests {
 struct MemoryLocationRowTests {
     @Test func speaksEnabledSettingsAfterThePosition() throws {
         let row = try makeRow(properties: #"{"track_visibility":true,"track_heights":true,"zoom_settings":true,"pre_post_roll_times":true,"group_enables":true,"window_configuration":true}"#)
-        #expect(row == "Example, marker 7. Comment: Cue. Position: 0:12.000. Recalls track show/hide, track heights, zoom, pre-roll and post-roll times, enabled groups, window configuration")
+        #expect(row == "Example, marker 7. Cue. 0:12.000. Recalls track show/hide, track heights, zoom, pre-roll and post-roll times, enabled groups, window configuration")
     }
 
     @Test func skipsDisabledAndMissingSettings() throws {
         let row = try makeRow(properties: #"{"track_visibility":false}"#)
-        #expect(row == "Example, marker 7. Comment: Cue. Position: 0:12.000")
+        #expect(row == "Example, marker 7. Cue. 0:12.000")
     }
 
     private func makeRow(properties: String) throws -> String {

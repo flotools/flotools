@@ -33,13 +33,13 @@ enum MemoryLocationCommands {
         default: "\(location.name), Memory Location \(location.number), General Properties"
         }
         if let comment = location.comments, !comment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            result += ". Comment: \(comment)"
+            result += ". \(comment)"
         }
         if let start = entry.position, !start.isEmpty {
             if let end = entry.endPosition, !end.isEmpty {
                 result += ". From \(start) to \(end)"
             } else {
-                result += ". Position: \(start)"
+                result += ". \(start)"
             }
         }
         if let properties = location.generalProperties {
