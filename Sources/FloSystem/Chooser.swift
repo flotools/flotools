@@ -11,14 +11,17 @@ public enum Chooser {
         public var okTitle: String
         public var allowsMultipleSelection: Bool
         public var searchLabel: String?
+        /// Optional alternative accessibility text, in the same order as the displayed items.
+        public var accessibilityItems: [String]?
 
-        public init(title: String, prompt: String, items: [String], okTitle: String = "OK", allowsMultipleSelection: Bool = true, searchLabel: String? = nil) {
+        public init(title: String, prompt: String, items: [String], okTitle: String = "OK", allowsMultipleSelection: Bool = true, searchLabel: String? = nil, accessibilityItems: [String]? = nil) {
             self.title = title
             self.prompt = prompt
             self.items = items
             self.okTitle = okTitle
             self.allowsMultipleSelection = allowsMultipleSelection
             self.searchLabel = searchLabel
+            self.accessibilityItems = accessibilityItems
         }
     }
 
@@ -90,8 +93,17 @@ private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSo
     func numberOfRows(in tableView: NSTableView) -> Int { visibleIndices.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let text = request.items[visibleIndices[row]]
-        let label = NSTextField(labelWithString: text)
+        let index = visibleIndices[row]
+        let text = request.items[index]
+        let label: NSTextField
+        if let accessibilityItems = request.accessibilityItems,
+           accessibilityItems.indices.contains(index), accessibilityItems[index] != text {
+            let accessibleLabel = ChooserItemLabel(labelWithString: text)
+            accessibleLabel.spokenValue = accessibilityItems[index]
+            label = accessibleLabel
+        } else {
+            label = NSTextField(labelWithString: text)
+        }
         if searchField != nil { label.toolTip = text }
         return label
     }
@@ -159,6 +171,15 @@ private final class ChooserWindow: NSObject, NSWindowDelegate, NSTableViewDataSo
         search.widthAnchor.constraint(equalTo: scroll.widthAnchor).isActive = true
         search.nextKeyView = table
         return window
+    }
+}
+
+/// Keeps the displayed text when AppKit asks for the cell's accessibility value.
+private final class ChooserItemLabel: NSTextField {
+    var spokenValue: String?
+
+    override func accessibilityValue() -> String? {
+        spokenValue ?? super.accessibilityValue()
     }
 }
 

@@ -41,6 +41,16 @@ public actor MemoryLocationSearch {
         public let location: SessionMemoryLocation
         public let position: String?
         public let endPosition: String?
+        let positionFormat: PositionFormat?
+
+        public var usesMinutesSeconds: Bool { positionFormat == .minutesSeconds }
+
+        init(location: SessionMemoryLocation, position: String?, endPosition: String?, positionFormat: PositionFormat? = nil) {
+            self.location = location
+            self.position = position
+            self.endPosition = endPosition
+            self.positionFormat = positionFormat
+        }
     }
 
     private enum Command: UInt64 {
@@ -143,7 +153,7 @@ public actor MemoryLocationSearch {
                     let position = try formatPosition(location.startTime, format: format, sampleRate: sampleRate, sessionID: sessionID)
                     let end = location.kind == .selection ? location.endTime : nil
                     let endPosition = try formatPosition(end, format: format, sampleRate: sampleRate, sessionID: sessionID)
-                    return (index, Result(location: location, position: position, endPosition: endPosition))
+                    return (index, Result(location: location, position: position, endPosition: endPosition, positionFormat: format))
                 }
             }
             for try await (index, result) in group {

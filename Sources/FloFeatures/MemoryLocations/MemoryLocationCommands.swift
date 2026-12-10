@@ -17,7 +17,9 @@ enum MemoryLocationCommands {
             }
             try await proTools.waitUntilFront()
             guard try await proTools.permitsSessionCommands() else { return }
-            let request = Chooser.Request(title: "Search and Recall Memory Locations", prompt: "Memory Locations", items: results.map(row), okTitle: "Recall", allowsMultipleSelection: false, searchLabel: "Search Memory Locations")
+            let request = Chooser.Request(title: "Search and Recall Memory Locations", prompt: "Memory Locations", items: results.map { row($0) }, okTitle: "Recall", allowsMultipleSelection: false,
+                                          searchLabel: "Search Memory Locations",
+                                          accessibilityItems: results.map { row($0, presentation: .accessibility) })
             guard let selected = await Chooser.choose(request).first else { return }
             try await proTools.waitUntilFront()
             guard try await proTools.permitsSessionCommands() else { return }
@@ -25,7 +27,14 @@ enum MemoryLocationCommands {
         }
     }
 
-    static func row(_ entry: MemoryLocationSearch.Result) -> String {
+    enum RowPresentation { case display, accessibility }
+
+    static func row(_ entry: MemoryLocationSearch.Result, presentation: RowPresentation = .display) -> String {
+        func timestamp(_ position: String) -> String {
+            guard presentation == .accessibility, entry.usesMinutesSeconds else { return position }
+            return spokenMinutesAndSeconds(position) ?? position
+        }
+
         let location = entry.location
         var result = switch location.kind {
         case .marker: "\(location.name), marker \(location.number)"
@@ -37,9 +46,9 @@ enum MemoryLocationCommands {
         }
         if let start = entry.position, !start.isEmpty {
             if let end = entry.endPosition, !end.isEmpty {
-                result += ". From \(start) to \(end)"
+                result += ". From \(timestamp(start)) to \(timestamp(end))"
             } else {
-                result += ". \(start)"
+                result += ". \(timestamp(start))"
             }
         }
         if let properties = location.generalProperties {
@@ -51,6 +60,28 @@ enum MemoryLocationCommands {
             }
         }
         return result
+    }
+
+    private static func spokenMinutesAndSeconds(_ value: String) -> String? {
+        let negative = value.hasPrefix("-")
+        let fields = (negative ? value.dropFirst() : value[...]).split(separator: ":", omittingEmptySubsequences: false)
+        guard fields.count == 2, isDigits(fields[0]), let minutes = UInt64(fields[0]) else { return nil }
+
+        let secondsFields = fields[1].split(separator: ".", omittingEmptySubsequences: false)
+        guard secondsFields.count <= 2, isDigits(secondsFields[0]),
+              let seconds = UInt64(secondsFields[0]), seconds < 60 else { return nil }
+        let fraction = secondsFields.count == 2 ? secondsFields[1] : nil
+        if let fraction, !isDigits(fraction) { return nil }
+
+        let sign = negative ? "minus " : ""
+        let decimal = fraction.map { "." + $0 } ?? ""
+        let minuteUnit = minutes == 1 ? "minute" : "minutes"
+        let secondUnit = seconds == 1 && (fraction?.allSatisfy { $0 == "0" } ?? true) ? "second" : "seconds"
+        return "\(sign)\(minutes) \(minuteUnit), \(seconds)\(decimal) \(secondUnit)"
+    }
+
+    private static func isDigits(_ value: Substring) -> Bool {
+        !value.isEmpty && value.utf8.allSatisfy { (48...57).contains($0) }
     }
 
     private static var savedSettings: [(KeyPath<SessionMemoryLocation.GeneralProperties, Bool?>, String)] { [
