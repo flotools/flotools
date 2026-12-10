@@ -70,18 +70,23 @@ struct MemoryLocationRowTests {
         #expect(row == "Example, marker 7. Cue. 0:12.000")
     }
 
-    @Test func minutesAndSecondsHasSeparateDisplayAndAccessibilityText() throws {
+    @Test(arguments: [
+        ("100:00", "100 minutes, 0 seconds"),
+        ("500:00.000", "500 minutes, 0.000 seconds"),
+        ("1362:05.902", "1362 minutes, 5.902 seconds"),
+    ])
+    func displaysUnitsAndKeepsCompactTimestampsForSearch(timestamp: String, withUnits: String) throws {
         let location = try makeLocation(kind: "TP_Marker")
-        let entry = MemoryLocationSearch.Result(location: location, position: "1362:05.902", endPosition: nil, positionFormat: .minutesSeconds)
-        #expect(MemoryLocationCommands.row(entry) == "Example, marker 7. Cue. 1362:05.902")
-        #expect(MemoryLocationCommands.row(entry, presentation: .accessibility) == "Example, marker 7. Cue. 1362 minutes, 5.902 seconds")
+        let entry = MemoryLocationSearch.Result(location: location, position: timestamp, endPosition: nil, positionFormat: .minutesSeconds)
+        #expect(MemoryLocationCommands.row(entry) == "Example, marker 7. Cue. \(withUnits)")
+        #expect(MemoryLocationCommands.row(entry, presentation: .search) == "Example, marker 7. Cue. \(timestamp)")
     }
 
     @Test func speaksBothRangeEndpointsAndRetainsFractionalDigits() throws {
         let location = try makeLocation(kind: "TP_Selection")
         let entry = MemoryLocationSearch.Result(location: location, position: "-0:00.0500", endPosition: "1:01.000", positionFormat: .minutesSeconds)
-        #expect(MemoryLocationCommands.row(entry) == "Example, selection 7. Cue. From -0:00.0500 to 1:01.000")
-        #expect(MemoryLocationCommands.row(entry, presentation: .accessibility) == "Example, selection 7. Cue. From minus 0 minutes, 0.0500 seconds to 1 minute, 1.000 second")
+        #expect(MemoryLocationCommands.row(entry) == "Example, selection 7. Cue. From minus 0 minutes, 0.0500 seconds to 1 minute, 1.000 second")
+        #expect(MemoryLocationCommands.row(entry, presentation: .search) == "Example, selection 7. Cue. From -0:00.0500 to 1:01.000")
     }
 
     @Test(arguments: ["1362:05.902", "1:60.123", "1:05.", "1:02.3.4", "1::05", "1:"])
@@ -89,7 +94,7 @@ struct MemoryLocationRowTests {
         let location = try makeLocation(kind: "TP_Marker")
         let format: MemoryLocationSearch.PositionFormat = timestamp == "1362:05.902" ? .timecode : .minutesSeconds
         let entry = MemoryLocationSearch.Result(location: location, position: timestamp, endPosition: nil, positionFormat: format)
-        #expect(MemoryLocationCommands.row(entry, presentation: .accessibility) == MemoryLocationCommands.row(entry))
+        #expect(MemoryLocationCommands.row(entry) == "Example, marker 7. Cue. \(timestamp)")
     }
 
     private func makeRow(properties: String) throws -> String {

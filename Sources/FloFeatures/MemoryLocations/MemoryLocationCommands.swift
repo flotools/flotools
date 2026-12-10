@@ -19,7 +19,7 @@ enum MemoryLocationCommands {
             guard try await proTools.permitsSessionCommands() else { return }
             let request = Chooser.Request(title: "Search and Recall Memory Locations", prompt: "Memory Locations", items: results.map { row($0) }, okTitle: "Recall", allowsMultipleSelection: false,
                                           searchLabel: "Search Memory Locations",
-                                          accessibilityItems: results.map { row($0, presentation: .accessibility) })
+                                          searchItems: results.map { row($0, presentation: .search) })
             guard let selected = await Chooser.choose(request).first else { return }
             try await proTools.waitUntilFront()
             guard try await proTools.permitsSessionCommands() else { return }
@@ -27,12 +27,12 @@ enum MemoryLocationCommands {
         }
     }
 
-    enum RowPresentation { case display, accessibility }
+    enum RowPresentation { case display, search }
 
     static func row(_ entry: MemoryLocationSearch.Result, presentation: RowPresentation = .display) -> String {
         func timestamp(_ position: String) -> String {
-            guard presentation == .accessibility, entry.usesMinutesSeconds else { return position }
-            return spokenMinutesAndSeconds(position) ?? position
+            guard presentation == .display, entry.usesMinutesSeconds else { return position }
+            return minutesAndSecondsWithUnits(position) ?? position
         }
 
         let location = entry.location
@@ -62,14 +62,14 @@ enum MemoryLocationCommands {
         return result
     }
 
-    private static func spokenMinutesAndSeconds(_ value: String) -> String? {
+    private static func minutesAndSecondsWithUnits(_ value: String) -> String? {
         let negative = value.hasPrefix("-")
         let fields = (negative ? value.dropFirst() : value[...]).split(separator: ":", omittingEmptySubsequences: false)
         guard fields.count == 2, isDigits(fields[0]), let minutes = UInt64(fields[0]) else { return nil }
 
         let secondsFields = fields[1].split(separator: ".", omittingEmptySubsequences: false)
-        guard secondsFields.count <= 2, isDigits(secondsFields[0]),
-              let seconds = UInt64(secondsFields[0]), seconds < 60 else { return nil }
+        guard secondsFields.count <= 2, let wholeSeconds = secondsFields.first,
+              isDigits(wholeSeconds), let seconds = UInt64(wholeSeconds), seconds < 60 else { return nil }
         let fraction = secondsFields.count == 2 ? secondsFields[1] : nil
         if let fraction, !isDigits(fraction) { return nil }
 
