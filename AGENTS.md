@@ -1,89 +1,77 @@
-## What this project is
+# Flo Tools contributor guide
 
-Flo Tools makes Pro Tools more efficient to use with the VoiceOver screen reader by driving Pro Tools through the macOS Accessibility API. It is a native Swift rewrite of a Keyboard Maestro (KM) macro library on the `km` branch (formerly `development`).
+Flo Tools is a Swift 6 menu bar app for macOS 13+. It uses Accessibility (AX) to control Pro Tools and VoiceOver to read the cursor and speak results. Run commands from the directory containing `Package.swift`.
 
-## Where state lives
+## Start here
 
-- `.pi/HANDOFF.md` is the work journal (untracked). Read Part 1 (current state, tracker, next step) before doing anything. After every plan, code change, commit, live test or decision, append a dated `J-n` entry to Part 2 and revise Part 1. Never rewrite old entries; add a correction. Keep observed results separate from inferences.
-- `plan.md` is the agreed architecture and the reasons behind it. Code must match it; if the design changes, update it in the same commit.
-- `PORTING.md` maps KM and JXA concepts to Swift. `reference/macros/INDEX.md` is the frozen record of how each KM macro was ported.
-- `.pi/jobs/` holds `lmg ask` jobs, one folder each with `task.md` and `responseN.md`.
-- `.pi/release-notes/<version>.md` is each release's user-facing notes, used for both the GitHub release and the appcast item; edit it first, then both. The appcast is `appcast.xml` on the `master` branch of `flotools/flotools.github.io` (the flotools.org website), checked out at `../flotools.github.io`; the feed is `https://flotools.org/appcast.xml`. Release steps are in plan.md section 6.
+- Check `git status -sb`. Work on `dev` only. Leave unrelated changes, other worktrees and the retired Keyboard Maestro (KM) branch `km` alone. Do not push, tag or publish without explicit approval.
+- `README.md` covers user setup and expected behavior. Find shortcuts in `COMMANDS.md`, then search `Sources/FloFeatures/` for the name or ID. `plan.md` explains architecture (§§2–6), tradeoffs (§8) and intentional behavior changes (§9). Update it in the same commit as a design change. Update this map if the layout changes.
 
 ## Rules that must not change
 
-- The KM version is retired. The Swift code is the source of truth; the KM export is a frozen reference.
-- Commands keep their hotkeys and windows unless changed on purpose and recorded in plan.md section 9. `KeymapTests` pins them in `Tests/Baselines/`.
-- Do not port Flo Mouse or Toggle Flo Mouse; it becomes a separate project.
-- VoiceOver speech and VoiceOver cursor reads use Apple events sent directly from Swift (no AppleScript source). Everything touching Pro Tools uses the Accessibility API, not System Events.
-- Spoken text matches the JXA unless there is a stated reason. Unit tests pin it.
-- Target macOS 13 (`Package.swift`, `Resources/Info.plist`), Swift 6 language mode, strict concurrency.
-- Edit only this repository's `dev` branch (formerly `swift`). Exceptions: a release updates `appcast.xml` in `../flotools.github.io`, and testing installs the app in `/Applications`.
-- Updates use Sparkle (`Sources/FloTools/Updater.swift`). Do not port the KM update scripts. Of "Check for Automatic Update", keep only the Pro Tools launch duties: warn when VoiceOver cannot be controlled by AppleScript, reset session state, and reload preferences. The Inspector mode and its start preference are gone (plan.md section 9).
+- Swift is authoritative. For ported behavior, consult `PORTING.md`, `reference/macros/INDEX.md` and the original macro. Keep the KM export frozen, KM IDs out of app code and Flo Mouse out of this project. Preserve JXA speech unless a change is justified and tested. Record intentional key or window changes in `plan.md` §9.
+- In the app, use AX for Pro Tools controls, the existing input APIs for keys and mouse, and direct Apple events for VoiceOver. No System Events or AppleScript source at runtime. No telemetry. Ask before adding network access or resetting permissions. Keep entitlements minimal and the hardened runtime enabled.
+- Implement shared command patterns once, parameterized. When the same logic appears a second time, move it into one shared function. Do not run one command from another. Keep one implementation per concept, without compatibility paths, speculative abstractions or protocols just for mocks.
 
-## Layout
+## Where to change code
 
-Targets, with dependencies pointing one way (`FloTools` -> `FloFeatures` -> `FloEngine` -> `FloProTools` -> `FloSystem`). plan.md section 2 lists what each owns.
+Dependencies point down this list. A target can use any lower layer, never the reverse. See `Package.swift` for exact dependencies. Only `FloTools` links Sparkle.
 
-- `Sources/FloSystem/`: generic macOS infrastructure (Accessibility, VoiceOver, hotkeys, synthetic input, own windows, window observer, workspace events, sounds, privacy permission resets, `Log`, `FloError`). Knows nothing about Pro Tools or commands.
-- `Sources/FloProTools/`: Pro Tools knowledge (app, windows, tracks, settings, key capture by menus and text fields, waiting for changes). `ProToolsWindowKind` classifies each window title as one kind.
-- `Sources/FloEngine/`: command model and runtime: `Command`, `Scope`, `CommandRun`, `Engine` (key routing, track-under-cursor check, tap and hold, serial queue), `Watches`, `SpokenError` (the one failure wording table), `Context`, `Preferences`.
-- `Sources/FloFeatures/`: the commands, one folder per feature, plus `FloFeatures.all`, `SessionState`, `SpokenList` and `Lifecycle` (replaces the KM Global group).
-- `Sources/FloTools/`: the app: status menu, active commands window, permissions, preferences panel, log header, `LoginItem`, `Updater`. Only this target links Sparkle.
-- `Tests/FloToolsTests/`: Swift Testing. `Tests/Baselines/` holds the keymap baselines; `CommandReferenceTests` generates `COMMANDS.md`.
-- `reference/`: frozen KM material, plus `Plug-In Views/`, which ship in the app and are copied to `~/Library/Application Support/Flo Tools/Plug-In Views/` on first launch without overwriting.
-- `README.md` is the user documentation (install, setup, use, reporting issues); it links to `COMMANDS.md` instead of listing commands. `LICENSE` is the GPL v3, as on `main`.
-- `scripts/build-app.sh` builds and signs the app; `scripts/vo.sh` drives VoiceOver for live tests. `Resources/` holds `Info.plist`, entitlements and `Sounds/`.
+| Target under `Sources/` | Responsibility and starting points |
+|---|---|
+| `FloTools` | `AppDelegate` wires the engine, lifecycle, menu, permissions and diagnostics. `ActiveCommandsWindow`, `PreferencesPanel`, `LoginItem` and `Updater` own app UI and integration. |
+| `FloFeatures` | Command declarations and behavior by feature. `FloFeatures.sections` groups commands for documentation; `all` flattens them for `makeEngine`. `Lifecycle` handles app/window events, suspension and watch cleanup. On Pro Tools quit, cancel work before resetting `SessionState`. |
+| `FloEngine` | `ContextMonitor` in `Context.swift` tracks the front app/window. `Engine` registers keys, resolves `Scope`, handles tap/hold/repeat and serializes `CommandRun`s. `Watches` runs monitors outside the queue. `PreferencesStore` persists preferences in `com.chikim.FloTools`. |
+| `FloProTools` | Turn AX paths into named windows, tracks and controls here. `ProToolsWindowKind` classifies each title once. `InspectorTarget` matches the cursor to a track. `ProToolsKeyCapture` checks menus and typing. `ProToolsUpdate` waits for observable changes. |
+| `FloSystem` | Generic macOS APIs: `AXElement` in `AX.swift`, `VoiceOver`, `HotKeyCenter` in `HotKeys.swift`, synthetic input, observers, sounds, `Log` and `FloError`. No command or Pro Tools knowledge. |
 
-Update this section when the layout changes.
+Keep Swift 6 strict concurrency. UI and engine state belong to `MainActor`, AX reads to `AccessibilityActor`, speech and cursor reads to `VoiceOverActor`. Command bodies are normally nonisolated, async and throwing. Pass dependencies explicitly. Keep mutable state with its owner and avoid blocking the main actor.
 
-## Commands
+## Add or change a command
 
-Run from the repository root.
+1. Find a sibling in the feature folder. For example, follow `inspector.speakToggleSolo` in `Inspector/Inspector.swift` through the shared `toggle` function. Extend the family rather than copying its implementation.
+2. Declare a stable lower-camel `group.command` ID, display name, one or two user-facing summary sentences, scope, triggers (`.key("Ctrl+2")` or `.statusMenu`) and action. Use a body, `tap:` and `hold:` with the right done sound, or `Command.repeatingWhileHeld`. Include new command groups in `FloFeatures.sections`.
+3. Use `run.inspectorTrack(in:)` for the track accepted at key-down. Use `try await run.passThrough()` when Pro Tools must receive the original hotkey. Read back the result with `ProToolsUpdate` rather than a fixed sleep. An unchanged value at timeout is possible; verify the intended effect before announcing success.
+4. For preferences, trace `Preferences` and `PreferencesStore` → `PreferencesPanel` → `FloFeatures.apply` for engine settings. Test defaults, invalid values and persistence. Keep session-only data in `SessionState`, not defaults.
+5. Add deterministic tests under `Tests/FloToolsTests/` for wording, behavior and failure cases. For a bug, reproduce it first and add a regression test where possible. Never weaken an assertion or regenerate a baseline to hide a failure.
 
-- Build: `swift build`. Test: `swift test`.
-- App bundle: `scripts/build-app.sh` (signs with the first "Apple Development" identity, or `FLO_SIGN_IDENTITY`). Always use the same identity; Accessibility and Automation permissions are tied to it.
-- Build to publish: `FLO_SIGN_IDENTITY="Developer ID Application: ..." scripts/build-app.sh --release` raises the build number by one and commits it before building. It refuses other identities and uncommitted changes to tracked files. Test builds keep the number.
-- Install and relaunch: `scripts/build-app.sh && rm -rf "/Applications/Flo Tools.new.app" && ditto "build/Flo Tools.app" "/Applications/Flo Tools.new.app" && { pkill -x FloTools || true; } && rm -rf "/Applications/Flo Tools.app" && mv "/Applications/Flo Tools.new.app" "/Applications/Flo Tools.app" && open "/Applications/Flo Tools.app"`. A failed build or copy leaves the installed app running. Test only the `/Applications` copy, never `build/`. Check that `Program` in `~/Library/LaunchAgents/com.chikim.FloTools.plist` is `/Applications/Flo Tools.app/Contents/MacOS/FloTools`; if not, toggle Launch on Login in Preferences from the `/Applications` copy. Do not install Developer ID builds (`build/dist/`) there; their permissions are separate.
-- Regenerate baselines and `COMMANDS.md`: `FLO_WRITE_BASELINES=1 swift test --filter "KeymapTests|CommandReferenceTests"`, then read the diff.
-- App log: menu bar "Turn On Log", then read the newest file in `~/Library/Logs/Flo Tools/`. The unified log (`log show --last 1m --predicate 'subsystem == "com.chikim.FloTools"' --style compact`) has only warnings and errors.
+## Trace a bug
 
-## Adding or changing a command
+Choose Turn On Log, reproduce once, then Turn Off Log with the affected Pro Tools window in front. This appends its AX tree when available and reveals the file in `~/Library/Logs/Flo Tools/`. Check the header, then follow one invocation ID from routing to completion. Logs can contain session and track names, titles and speech. Review before sharing.
 
-1. For KM behavior, read `reference/macros/<group>/<macro>.md` for the original wording and steps.
-2. Declare it in its feature folder with ID, name, summary (one or two sentences for `COMMANDS.md`), scope, mode condition and hotkeys (`.key("Ctrl+2")`). Reuse the shared implementation for its pattern (slots, transport toggles, counters, track lists, fade dialogs).
-3. Unit test pure logic: message text, parsing, filters.
-4. Regenerate baselines and `COMMANDS.md`; the diff must show only intended changes.
-5. Build, test, install to `/Applications` and test live.
-6. Update `.pi/HANDOFF.md` and commit, saying what was tested live.
+- No key event: check Flo Tools Enabled, VoiceOver, the Pro Tools Keyboard Shortcuts window (even behind another window), front process, permissions, competing KM macros and US ANSI key positions. Inspect `ContextMonitor`, `Engine.updateHotKeys` and `HotKeyCenter`.
+- Wrong command or pass-through: trace `Engine.candidates` and `admit`. Precedence is `.trackUnderVoiceOverCursor` in Mix/Edit, then `.windows`, then `.anyProToolsWindow`. Overlapping ties are invalid. There is no Inspector mode. Off a track name, try the next candidate or forward the key. During a track check, a menu, text field or failed capture check sends the key straight to Pro Tools. See `TrackUnderCursorTests.swift` and `KeyCaptureTests.swift`.
+- Wrong action or dropped run: hold time starts at key-down (default 200 ms); earlier release runs the tap. Check `Engine.invalidReason` for stale input, suspension, process or window changes. Two windows can share a title. Active Commands uses direct execution, so it does not prove hotkey routing.
+- Missing control or wrong value: first confirm the Mac is unlocked. Pro Tools may expose no AX windows while the screen is locked. Then check `README.md` setup, especially visible controls, track height and both Mix and Edit windows. Compare the logged AX path with the tree. Use `AXElement.required` for mandatory lookups so failures include a bounded subtree. A failed read is not an off state.
+- Stale monitor: trace its start and stop in `Watches` and `Lifecycle`. Check which window owns the watch and when it refreshes AX elements. Do not put polling loops on the serial command queue.
+- Wrong speech: compare the action's result with the VoiceOver request. Throw `FloError`; `SpokenError` owns failure wording. Cancellation is silent. Use `Log` only, preserve invocation IDs and log each failure once with context. Never log unused keys, clipboard contents, hardware identifiers or the user's name. See `plan.md` §4.
 
-## Testing live in Pro Tools
+## Verify changes
 
-- Open the test session `~/Documents/Pro Tools/Demo Sessions/Can't Get Enough Pro Tools Demo/Can't Get Enough Pro Tools Intro Demo.ptx` (the Intro Demo). Never save it: no Cmd+S, Save, Save As or Save Copy In; answer Don't Save on close. Keyboard Maestro Engine must not be running.
-- Press a hotkey: `osascript -e 'tell application "System Events" to key code 19 using control down'`. For a hold, send `key down "s"`, `delay 0.45` and `key up "s"` in one System Events block; the engine sees the key as held (checked 2026-11-08).
-- Check speech: `osascript -e 'tell application "VoiceOver" to return content of last phrase'`. Check the routed command in the diagnostic log (`<combo> pressed in <context> -> <command ID>`). Front window: System Events `value of attribute "AXFocusedWindow"` of the Pro Tools process.
-- Move and read the VoiceOver cursor with `scripts/vo.sh` (run without arguments for usage), not Ctrl+Opt+arrows, which hit Flo Tools' Inspector keys.
-- Restore any session state a test changes and record it in the journal. Say when a result was not checked with a physical keyboard.
+- Run `swift build` and `swift test`. For focused checks use `swift test --filter TrackUnderCursorTests`, for example. Review the whole diff, including generated files. State what passed, what failed and what remains untested.
+- For intentional command changes run `FLO_WRITE_BASELINES=1 swift test --filter 'KeymapTests|CommandReferenceTests'`, inspect `Tests/Baselines/Keymap.txt`, `Routing.txt` and `COMMANDS.md`, then rerun without the flag. Never edit generated files by hand.
+- Write short comments explaining why. In prose files, use one line per paragraph or list item, no manual wrapping or bold/italic emphasis.
 
-## Code quality standard
+## Live testing with approval
 
-The goal is a codebase good enough to teach from: each part has a clear job, and a reader can follow what happens without reading everything.
+Use the same Apple Development identity each time. Permissions depend on signing. Test only the installed `/Applications` copy, never `build/` or a Developer ID release. Stage the copy before stopping the running app:
 
-- Design: simple and cohesive over clever or abstract. One responsibility per module, type and function. Keep Pro Tools knowledge, command behavior, the engine, macOS infrastructure and app UI apart. Pass dependencies explicitly; justify any shared instance. Add an abstraction only when it reduces duplication, coupling or testing difficulty now: no single-implementation protocols, factories, managers, forwarding wrappers or speculative extension points.
-- One source of truth: one representation per concept (command, hotkey, window condition, tap and hold, track lookup, preferences). App code finds commands by `CommandID`; KM UIDs appear only in `reference/`. No duplicate constants, parsing or formatting.
-- Implement shared command patterns once, parameterized. When the same logic appears a second time, move it into one shared function.
-- One current implementation: no old code beside new, fallbacks, compatibility aliases, migration code or version branches. Preferences live in UserDefaults (`com.chikim.FloTools`) via `PreferencesStore`; KM's `flotools.json` is not read. Remove dead code and stale comments as you find them.
-- Interfaces: narrow, with domain types where they prevent mistakes. Avoid boolean flags and long optional parameter lists. Keep the flow traceable: trigger -> context check -> command logic -> side effect -> spoken result. Validate at boundaries (command install, reference generation, preferences loading, Accessibility reads).
-- Errors: one error model (`FloError`); core code throws meaningful errors rather than returning nil. What the user hears is decided once, in `SpokenError`; cancellation is silent. No broad catch-and-ignore except at a logged boundary.
-- Logging: everything goes through `Log`; never call `Logger` or `print`. Every command run has an invocation ID on every line it causes. Log once per failure where the context is; when a required element is missing, log the bounded subtree where the lookup stopped. Track names, window titles, session names and spoken text may be logged (approved 2026-11-02). Logging never blocks the caller. The full log design is in plan.md section 4.
-- Security: least privilege, minimal entitlements, hardened runtime, consistent signing. Pass values into AppleScript or shell as parameters; prefer APIs to shell commands. Network access only as the owner approved.
-- Efficiency: avoid re-walking the Accessibility tree, polling faster than needed and blocking the main thread. Explain real tradeoffs in `plan.md`.
-- Swift: idiomatic Swift 6; say which actor owns mutable state. Value types, small functions, no force unwraps outside tests or truly impossible cases, no hidden side effects. Consistent names across code, tests, logs and docs; avoid vague names like Manager, Helper or Utils.
-- Tests: deterministic, at the right level, without mocking-only abstractions. Never weaken a test to make a change pass; if behavior changes on purpose, update the test and say why.
+```sh
+scripts/build-app.sh &&
+  rm -rf '/Applications/Flo Tools.new.app' &&
+  ditto 'build/Flo Tools.app' '/Applications/Flo Tools.new.app' &&
+  { pkill -x FloTools || true; } &&
+  rm -rf '/Applications/Flo Tools.app' &&
+  mv '/Applications/Flo Tools.new.app' '/Applications/Flo Tools.app' &&
+  open '/Applications/Flo Tools.app'
+```
 
-Before finishing: run the tests, read the whole diff, and check that no obsolete path remains, names and errors are consistent, dependencies point the right way, and the result is simpler to explain than before.
+- If Launch on Login is enabled, verify `Program` in `~/Library/LaunchAgents/com.chikim.FloTools.plist` points to `/Applications/Flo Tools.app/Contents/MacOS/FloTools`. If wrong, toggle it from the installed copy.
+- Keep Keyboard Maestro Engine off. Use `~/Documents/Pro Tools/Demo Sessions/Can't Get Enough Pro Tools Demo/Can't Get Enough Pro Tools Intro Demo.ptx`. Never save it, even a copy. Choose Don't Save on close. Ask before interrupting VoiceOver or closing someone else's session.
+- Before sending scripted input, confirm the front process, focused window and target field, especially after dismissing a dialog or chooser. If focus is uncertain, stop. Text intended for a search field can trigger Pro Tools shortcuts instead.
+- Use `scripts/vo.sh` for cursor navigation, not Ctrl+Opt+arrows. For scripted Ctrl+2 use `osascript -e 'tell application "System Events" to key code 19 using control down'`. System Events can drop keystrokes, especially plain arrows. Check the diagnostic log for each expected command before retrying. Verify the actual control state and `osascript -e 'tell application "VoiceOver" to return content of last phrase'`.
+- Restore changed session state and report anything you could not restore. Report unit tests, scripted live checks and physical keyboard tests separately.
 
-## Writing conventions
+## Releases only
 
-- Comments explain why, in short plain English.
-- Prose files: one paragraph per line, no soft wrapping, no bold or italics for emphasis.
+Follow `plan.md` §§6–7. `scripts/build-app.sh --release` requires a clean tracked tree and a Developer ID Application identity via `FLO_SIGN_IDENTITY`. It increments and commits `CFBundleVersion` before building. Do not bump it twice. Prepare one set of release notes for GitHub and the Sparkle feed. The feed is `../flotools.github.io/appcast.xml` on the website's `master` branch. Verify the hosted archive before publishing the feed.
