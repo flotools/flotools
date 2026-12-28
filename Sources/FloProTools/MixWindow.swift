@@ -78,6 +78,11 @@ public struct TrackStrip {
         try element.requiredFrame(of: "the track \(name)")
     }
 
+    /// The top of the comments field, nil while the Comments view is hidden.
+    func commentsTop() throws -> CGFloat? {
+        do { return try control(.comments).position?.y } catch FloError.notFound { return nil }
+    }
+
     public nonisolated var kind: TrackKind { TrackKind(trackName: name) }
 
     // MARK: Toggle buttons
@@ -157,6 +162,12 @@ public struct TrackStrip {
     private static func state(of toggle: Toggle, button: AXElement) throws -> String {
         if toggle == .inputMonitor, let name = try button.name, name.contains(Self.inputMonitoringName) { return name }
         return try button.value ?? ""
+    }
+
+    /// Whether the track is inactive, which its Mute button says. False for a track without that button, such as a master track.
+    public func isInactive() throws -> Bool {
+        guard let button = try findButton(.mute) else { return false }
+        return try TrackFlag.isInactive(muteState: Self.state(of: .mute, button: button))
     }
 
     /// Whether the track has `flag` now, by `TrackFlag.state(of:track:buttonState:)`; nil when it does not take part, including when it lacks the button. `buttonPosition` is the button's position guess, as in `findButton(_:position:)`.

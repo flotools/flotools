@@ -17,6 +17,29 @@ extension ProToolsApp {
         Log.info(.accessibility, "pressed the close button of \(pressed) floating window(s)")
     }
 
+    /// Which track window is in front, nil for any other window.
+    @AccessibilityActor
+    public func frontTrackWindow() throws -> TrackWindow? {
+        switch try frontWindowFacts().map({ ProToolsWindowKind(title: $0.title) }) {
+        case .mix: .mix
+        case .edit: .edit
+        default: nil
+        }
+    }
+
+    /// Switches from one track window to the other with Pro Tools' own shortcut, Cmd+=, and waits until `window` is in front and drawn. Does nothing when it already is.
+    public func bringToFront(_ window: TrackWindow) async throws {
+        let front = try await frontTrackWindow()
+        if front == window { return }
+        // From any other window the shortcut could open either one.
+        guard front != nil else { throw FloError.couldNot("switch to the \(window.rawValue) window") }
+        try await keystroke(KeyCombo(literal: "Cmd+="))
+        guard try await ProToolsUpdate.reading(changedFrom: front, within: .seconds(1), { try frontTrackWindow() }) == window else {
+            throw FloError.couldNot("switch to the \(window.rawValue) window")
+        }
+        try await Task.sleep(for: .milliseconds(100))
+    }
+
     /// Where the table is on screen, for commands that put the mouse on its edge.
     public enum Table: Sendable {
         /// The Edit window's clip list.

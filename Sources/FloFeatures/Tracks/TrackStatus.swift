@@ -25,6 +25,12 @@ enum TrackStatus {
             try await deselectAll()
         }),
         frozenTracks,
+        Command("floTools.speakRedAndOrangeDelays", "Speak Red and Orange Delays", summary: "Speaks the shown tracks whose delay is red, which means it exceeds the delay compensation limit, then the orange ones, which have the longest delay.", scope: .anyProToolsWindow, triggers: [.key("Opt+Shift+Y")]) { _ in
+            let app = try ProToolsApp.running()
+            try await app.requireDelayCompensationOn()
+            let overview = try await InspectorDelay.fromMixWindow(app, otherwise: .notFound("the delay compensation of the tracks")) { try await app.delayOverview() }
+            try await VoiceOver.say(InspectorDelay.viewText(turnedOn: overview.turnedOn) + delayText(overview.value))
+        },
         visibilityCommand("floTools.speakHiddenTracksShowTrackListPopUpMenu", "Speak Hidden Tracks, Show Track List Pop-up Menu", which: "hidden", key: "Opt+Shift+H", shown: false, Wording(none: NoTracks.hidden, heading: "Hidden:")),
         visibilityCommand("floTools.speakShownTracksShowTrackListPopUpMenu", "Speak Shown Tracks, Show Track List Pop-up Menu", which: "shown", key: "Opt+Shift+W", shown: true, Wording(none: NoTracks.shown, heading: "Shown:")),
     ] }
@@ -187,6 +193,33 @@ enum TrackStatus {
     static func frozenText(_ text: String, unreadable: Int) -> String {
         guard unreadable > 0 else { return text }
         return "\(text.trimmingCharacters(in: .whitespaces)) Frozen controls not shown in \(unreadable) \(unreadable == 1 ? "track" : "tracks")."
+    }
+
+    // MARK: Delay
+
+    /// Red comes first, because those tracks are not compensated and play out of time.
+    static func delayText(_ overview: DelayOverview) -> String {
+        func sentence(_ color: String, _ entries: [DelayOverview.Entry]) -> String {
+            guard !entries.isEmpty else { return "No \(color) tracks." }
+            let tracks = entries.map { entry in
+                let name = list([entry.track]).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+                return entry.delay.map { "\(name), delay \($0)" } ?? name
+            }
+            // The comma makes VoiceOver pause before the first name (asked for in testing, 2026-12-28).
+            return "\(count(entries.count)) \(color) \(entries.count == 1 ? "track" : "tracks"), \(tracks.joined(separator: ". "))."
+        }
+        let text = "\(sentence("red", overview.red)) \(sentence("orange", overview.orange))"
+        guard overview.unread > 0 else { return text }
+        return "\(text) Could not read \(overview.unread) \(overview.unread == 1 ? "track" : "tracks")."
+    }
+
+    /// "One", "Two" and so on. VoiceOver's voice makes no pause at a full stop before a digit: "No red tracks. 1 orange" sounded the same as without the full stop (measured with Samantha, 2026-12-28).
+    private static func count(_ number: Int) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .spellOut
+        formatter.locale = Locale(identifier: "en_US")
+        let words = formatter.string(from: number as NSNumber) ?? String(number)
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     // MARK: 0 dB

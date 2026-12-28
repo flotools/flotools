@@ -160,6 +160,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             submenu.addItem(NSMenuItem(title: "Allow Control of VoiceOver…", action: #selector(allowVoiceOverControl), keyEquivalent: ""))
         }
+        if ScreenReader.isAllowed() {
+            submenu.addItem(disabled("Screen Recording allowed"))
+        } else {
+            submenu.addItem(NSMenuItem(title: "Allow Screen Recording for Delay Compensation…", action: #selector(allowScreenRecording), keyEquivalent: ""))
+        }
         submenu.addItem(.separator())
         submenu.addItem(NSMenuItem(title: "Reset All Permissions…", action: #selector(resetAllPermissions), keyEquivalent: ""))
         target(submenu)
@@ -193,6 +198,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Accessibility.isTrusted(prompt: true)
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
             waitForAccessibility()
+        }
+    }
+
+    /// Only the delay compensation commands need this, so it is not asked for at launch. The reset removes a refusal or an entry from an earlier signature, as for Accessibility.
+    @objc private func allowScreenRecording() {
+        Task {
+            await resetOwnAnswer(.screenCapture)
+            ScreenReader.requestAccess()
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
         }
     }
 
@@ -238,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Reset all permissions for Flo Tools?"
-        alert.informativeText = "Flo Tools will relaunch and ask for permission to control VoiceOver, then for Accessibility access, which you turn on in System Settings."
+        alert.informativeText = "Flo Tools will relaunch and ask for permission to control VoiceOver, then for Accessibility access, which you turn on in System Settings. Screen Recording is asked for the next time you use a delay compensation command."
         alert.addButton(withTitle: "Reset and Relaunch")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }

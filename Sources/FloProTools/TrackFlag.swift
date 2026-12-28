@@ -21,7 +21,7 @@ public enum TrackFlag: Sendable {
     /// The rules are the JXA filters: solo and mute leave out master tracks; mute leaves out tracks muted only by another track's solo; arming leaves out master, aux and folder tracks; input monitoring counts audio tracks only. Inactive tracks never take part.
     public static func state(of flag: TrackFlag, track kind: TrackKind, buttonState: String) -> Bool? {
         let state = buttonState.lowercased()
-        guard !state.contains("inactive") else { return nil }
+        guard !isInactive(muteState: state) else { return nil }
         let isSafe = state.contains("safe")
         switch flag {
         case .soloed:
@@ -45,6 +45,9 @@ public enum TrackFlag: Sendable {
             return state.contains("input monitoring enabled") || state == "on"
         }
     }
+
+    /// Whether the value of a track's Mute button, or any other it shows a flag with, says that the track is inactive.
+    static func isInactive(muteState: String) -> Bool { muteState.lowercased().contains("inactive") }
 
     private static func canArm(_ kind: TrackKind) -> Bool {
         ![.master, .folder, .aux].contains(kind)

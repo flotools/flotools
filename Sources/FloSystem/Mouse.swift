@@ -16,10 +16,13 @@ public enum Mouse {
         Log.info(.hotkeys, "mouse moved to \(text(point))")
     }
 
+    /// Where the pointer is, so a command that moves it can put it back.
+    public static var position: CGPoint? { CGEvent(source: nil)?.location }
+
     /// Scrolls the view under a screen point. Apps may scale or clamp the requested pixel distance.
-    public static func scroll(at point: CGPoint, verticalPixels: Int32, ifFront pid: pid_t) throws {
+    public static func scroll(at point: CGPoint, horizontalPixels: Int32 = 0, verticalPixels: Int32 = 0, ifFront pid: pid_t) throws {
         guard let scroll = CGEvent(scrollWheelEvent2Source: CGEventSource(stateID: .hidSystemState), units: .pixel,
-                                   wheelCount: 1, wheel1: verticalPixels, wheel2: 0, wheel3: 0) else {
+                                   wheelCount: 2, wheel1: verticalPixels, wheel2: horizontalPixels, wheel3: 0) else {
             throw FloError.couldNot("make a scroll event")
         }
         scroll.location = point
@@ -27,7 +30,7 @@ public enum Mouse {
         scroll.setIntegerValueField(.eventSourceUserData, value: Keyboard.syntheticMarker)
         try requireFront(pid, "scroll")
         scroll.post(tap: .cghidEventTap)
-        Log.info(.hotkeys, "scrolled \(verticalPixels) pixels at \(text(point))")
+        Log.info(.hotkeys, "scrolled \(horizontalPixels), \(verticalPixels) pixels at \(text(point))")
     }
 
     /// Moves the pointer and clicks the left button there, with `modifiers` held, such as `.maskControl`. Throws `CancellationError` without clicking when the caller is already cancelled, because mouse events go to whatever window is under the pointer. All events are made before the first is posted, so a failure to make one never leaves the button down.

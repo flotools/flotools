@@ -4,8 +4,8 @@ import FloSystem
 public enum ProToolsSetting: Sendable, Equatable {
     /// A button in one of the Edit window's toolbar clusters, such as the MIDI Control Cluster. On when its value is "Selected".
     case editWindowButton(EditWindowControl.Cluster, NameMatch)
-    /// An item of the menu bar menu `menu`. On when it has a check mark.
-    case menuItem(menu: String, NameMatch)
+    /// An item of the menu bar menu `menu`, or of its submenu `submenu`. On when it has a check mark.
+    case menuItem(menu: String, submenu: String? = nil, NameMatch)
 }
 
 /// The element that shows and switches a `ProToolsSetting`, found once per command step. Everything here messages Pro Tools, so it runs on `AccessibilityActor`.
@@ -60,8 +60,8 @@ extension ProToolsApp {
         switch setting {
         case .editWindowButton(let cluster, let match):
             return SettingControl(setting, try element(EditWindowControl(cluster, role: "AXButton", match)))
-        case .menuItem(let menu, let match):
-            return SettingControl(setting, try menuItem(menu, match))
+        case .menuItem(let menu, let submenu, let match):
+            return SettingControl(setting, try menuItem(menu, submenu: submenu, match))
         }
     }
 
@@ -71,12 +71,15 @@ extension ProToolsApp {
         try menuItem("Edit", .contains("Undo")).name ?? ""
     }
 
-    /// The first item of menu bar menu `menu` that `match` picks, or `FloError.notFound` naming it.
+    /// The first item of menu bar menu `menu`, or of its submenu `submenu`, that `match` picks, or `FloError.notFound` naming it.
     @AccessibilityActor
-    private func menuItem(_ menu: String, _ match: NameMatch) throws -> AXElement {
+    private func menuItem(_ menu: String, submenu: String? = nil, _ match: NameMatch) throws -> AXElement {
         let app = AXElement.application(pid: pid)
         let bar = try app.required("the menu bar") { try $0.element("AXMenuBar") }
-        let menuElement = try bar.required("the \(menu) menu") { try $0.child(role: "AXMenuBarItem", name: menu)?.children.first }
+        var menuElement = try bar.required("the \(menu) menu") { try $0.child(role: "AXMenuBarItem", name: menu)?.children.first }
+        if let submenu {
+            menuElement = try menuElement.required("the \(submenu) menu") { try $0.child(role: "AXMenuItem", name: submenu)?.children.first }
+        }
         return try menuElement.required("the \(menu) menu item \(match.text)") { try $0.child(role: "AXMenuItem", matching: match) }
     }
 }
