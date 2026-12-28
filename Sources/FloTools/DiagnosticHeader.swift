@@ -17,6 +17,7 @@ enum DiagnosticHeader {
             "Pro Tools: \(ProToolsApp.version)",
             "VoiceOver running: \(WorkspaceEvents.isVoiceOverRunning ? "yes" : "no")",
             "Accessibility permission: \(Accessibility.isTrusted() ? "granted" : "not granted")",
+            "Screen Recording permission: \(ScreenReader.isAllowed() ? "granted" : "not granted")",
             "VoiceOver automation permission: \(VoiceOver.automationPermission())",
             "Flo Tools enabled: \(engine.isEnabled ? "yes" : "no")",
             "Suspended: \(engine.suspensions.isEmpty ? "no" : engine.suspensions.map(\.reason).sorted().joined(separator: "; "))",

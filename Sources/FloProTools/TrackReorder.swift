@@ -64,14 +64,8 @@ struct TrackReorder {
         guard current != state else { return }
         try Task.checkCancellation()
         try requireWindow()
-        try snapshot.buttons[index].showMenu()
-        let menu = try await AXElement.popUpMenu(pid: pid)
         let action = state == .open ? "Open" : "Close"
-        try menu.required(action) { try $0.child(role: "AXMenuItem", name: action) }.press()
-        let menuOpen = try await ProToolsUpdate.reading(changedFrom: true, within: .seconds(1)) {
-            AXElement.showsPopUpMenu(pid: pid)
-        }
-        guard !menuOpen else { throw FloError.couldNot("close the track context menu") }
+        try await ProToolsApp(pid: pid).chooseContextMenuItem(action, of: snapshot.buttons[index])
         let changed = try await ProToolsUpdate.reading(changedFrom: false, within: .seconds(1)) {
             let now = try readSnapshot().state
             return now.rows.first(where: { $0.name == name })?.folder == state

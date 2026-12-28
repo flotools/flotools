@@ -13,7 +13,7 @@ public enum FloFeatures {
     /// The commands grouped by feature, in the order `COMMANDS.md` lists them.
     @MainActor
     static func sections(session: SessionState = SessionState(), openPreferences: @escaping @MainActor @Sendable () -> Void = {}) -> [(title: String, commands: [Command])] { [
-        ("Inspector", Inspector.commands + InspectorControls.commands + InspectorMeters.commands(session.gainReduction)),
+        ("Inspector", Inspector.commands + InspectorControls.commands + InspectorDelay.commands + InspectorMeters.commands(session.gainReduction)),
         ("Settings", SettingToggles.commands),
         ("Counters", Counters.commands),
         ("Tracks", TrackStatus.commands + TrackLists.commands + TrackMovement.commands),

@@ -4,6 +4,8 @@ import Foundation
 public enum PrivacyPermission: String, Sendable {
     case accessibility = "Accessibility"
     case appleEvents = "AppleEvents"
+    /// Screen Recording, for `ScreenReader`.
+    case screenCapture = "ScreenCapture"
     /// Every privacy list at once.
     case all = "All"
 

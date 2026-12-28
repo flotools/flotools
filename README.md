@@ -35,7 +35,9 @@ Download Flo Tools from the [Releases page](https://github.com/flotools/flotools
 3. Open Flo Tools to run in the menu extras.
 4. Allow the two permissions macOS asks for: Accessibility, so Flo Tools can read and control Pro Tools, and control of VoiceOver, so it can speak and read the VoiceOver cursor.
 
-If a permission was refused or stops working, use the Permissions submenu in the Flo Tools menu. While a permission is missing, it offers "Grant Accessibility Access…" or "Allow Control of VoiceOver…", which resets Flo Tools' entry and asks again. "Reset All Permissions…" resets every Flo Tools entry and relaunches the app.
+The three delay compensation commands also need Screen Recording, because Pro Tools does not let VoiceOver or Flo Tools read the Delay Compensation view any other way. macOS asks when you first use one of them, and you may have to reopen Flo Tools afterwards. Flo Tools takes a picture of the Mix window only when you use these commands, and never saves or sends it.
+
+If a permission was refused or stops working, use the Permissions submenu in the Flo Tools menu. While a permission is missing, it offers "Grant Accessibility Access…", "Allow Control of VoiceOver…" or "Allow Screen Recording for Delay Compensation…", which resets Flo Tools' entry and asks again. "Reset All Permissions…" resets every Flo Tools entry and relaunches the app.
 
 On first launch, Flo Tools copies its plug-in view files into `~/Library/Application Support/Flo Tools/Plug-In Views/`.
 
@@ -76,6 +78,14 @@ Many commands have two actions: a tap speaks a state and a hold changes it. For 
 The Inspector keys act on one track: the track whose name the VoiceOver cursor is on, in the Mix or Edit window. Move the VoiceOver cursor to a track name and do not interact with the track. Then, for example, 1 to 0 speak inserts A to J, Ctrl+1 to Ctrl+0 speak sends A to J, S, M and R speak solo, mute and record arm, and Ctrl+Cmd+Up and Down change the volume.
 
 When the VoiceOver cursor is not on a track name, the same key does what it does without the Inspector: another Flo Tools command for that key runs, or the key goes to Pro Tools. While a menu or a text field is open, keys go to Pro Tools, so you can type in a comments field or a counter or use first letter navigation as normal.
+
+### Delay compensation
+
+Y speaks the color of the track's delay, then its delay, offset and compensation, for example "Orange, delay 4936, offset 0, compensation 0". A master track has only a delay, so Y speaks that and says there is no offset or compensation. VCA, MIDI and basic folder tracks have none of these, and Y says so. Option+Shift+Y speaks which shown tracks are red, meaning over the delay compensation limit, and which are orange, meaning they have the longest delay. It scrolls the Mix window to see every track, then scrolls back.
+
+Option+Shift+Command+Y speaks the color of the track's compensation, whether it is applied, and how much, for example "Blue, compensation always on, 9216". On an audio track, "always on" is what Pro Tools shows in blue: compensation stays on while the track records or monitors its input, which can add latency. "Automatic" means Pro Tools suspends it then. On other tracks it says "on", or "bypassed". On an inactive track it says "Inactive track". Hold the keys to switch it, and let go when Flo Tools says "Release the keys to switch compensation". This does what Command+Control-click on the compensation does, on this track only.
+
+Hold Y to type a new offset. Flo Tools says "Editing delay offset", the track and its current offset when the field is open. If you do not hear that, the field is not open. While it is open, all keys go to Pro Tools. Return enters the offset, Escape cancels, and Flo Tools then speaks the offset. This needs macOS 14 or later and the Mix window open. If Delay Compensation is not checked under View, Mix Window Views, Y checks it, says so and leaves it on. If Delay Compensation itself is unchecked in the Options menu, Y says so and does nothing else. From the Edit window, hold switches to the Mix window for typing and goes back when you press Return or Escape. A window over the track's offset in the Mix window has to be moved or closed first. A track that is scrolled away is brought into view first.
 
 ### Sounds
 
