@@ -524,6 +524,55 @@ private actor Flag {
         #expect(ContinuousClock.now - start < .milliseconds(300))
     }
 
+    @Test(arguments: [false, true]) func unavailablePhysicalKeyStateUsesRegisteredReleaseTime(_ releaseBeforeAdmission: Bool) async throws {
+        for (elapsed, expected) in [(30, "tap"), (200, "hold")] {
+            let events = Events()
+            let engine = tapOrHoldEngine(events, holdTime: .milliseconds(100), held: .up)
+            engine.keyRepeat = { KeyRepeat(delay: .milliseconds(5), interval: .milliseconds(5)) { _ in nil } }
+            let pressedAt = ContinuousClock.now
+            engine.dispatch(KeyCombo("F1")!, .pressed, in: mix, at: pressedAt)
+            if !releaseBeforeAdmission { await engine.waitForAdmissions() }
+            engine.dispatch(KeyCombo("F1")!, .released, in: mix, at: pressedAt + .milliseconds(elapsed))
+            await engine.waitUntilIdle()
+            #expect(events.list == [expected])
+        }
+    }
+
+    @Test func unavailablePhysicalKeyStateRunsHoldBeforeRelease() async throws {
+        let events = Events()
+        let engine = tapOrHoldEngine(events, holdTime: .milliseconds(100), held: .up)
+        engine.keyRepeat = { KeyRepeat(delay: .milliseconds(5), interval: .milliseconds(5)) { _ in nil } }
+        let start = ContinuousClock.now
+        engine.dispatch(KeyCombo("F1")!, .pressed, in: mix, at: start)
+        try await settle(events, at: 1)
+        #expect(events.list == ["hold"])
+        #expect(ContinuousClock.now - start < .seconds(1))
+        engine.dispatch(KeyCombo("F1")!, .released, in: mix)
+        await engine.waitUntilIdle()
+        #expect(events.list == ["hold"])
+    }
+
+    @Test func unavailablePhysicalKeyStateDoesNotRepeat() async throws {
+        let events = Events()
+        let engine = repeatingEngine(events, held: .down)
+        engine.keyRepeat = { KeyRepeat(delay: .milliseconds(5), interval: .milliseconds(5)) { _ in nil } }
+        engine.dispatch(KeyCombo("F4")!, .pressed, in: mix)
+        try await settle(events, at: 1)
+        engine.dispatch(KeyCombo("F4")!, .released, in: mix)
+        #expect(events.list == ["step"])
+    }
+
+    @Test func unavailablePhysicalKeyStateCancelsOnContextChange() async throws {
+        let events = Events()
+        let engine = tapOrHoldEngine(events, holdTime: .milliseconds(100), held: .up)
+        engine.keyRepeat = { KeyRepeat(delay: .milliseconds(5), interval: .milliseconds(5)) { _ in nil } }
+        engine.dispatch(KeyCombo("F1")!, .pressed, in: mix)
+        await engine.waitForAdmissions()
+        engine.contextChanged(to: FrontContext(bundleID: "com.apple.finder", processID: 200))
+        await engine.waitUntilIdle()
+        #expect(events.list.isEmpty)
+    }
+
     /// Two quick taps are two taps.
     @Test func twoTapsRunTwice() async throws {
         let events = Events()
