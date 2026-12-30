@@ -33,10 +33,10 @@ public struct KeyRepeat: Sendable {
     public let delay: Duration
     /// Between repeats.
     public let interval: Duration
-    /// Whether the key and its modifiers are still physically down.
-    public let isHeld: @Sendable (KeyCombo) -> Bool
+    /// Whether the key and its modifiers are still physically down; nil if keyboard state access is unavailable.
+    public let isHeld: @Sendable (KeyCombo) -> Bool?
 
-    public init(delay: Duration, interval: Duration, isHeld: @escaping @Sendable (KeyCombo) -> Bool) {
+    public init(delay: Duration, interval: Duration, isHeld: @escaping @Sendable (KeyCombo) -> Bool?) {
         self.delay = delay
         self.interval = interval
         self.isHeld = isHeld
@@ -44,8 +44,11 @@ public struct KeyRepeat: Sendable {
 
     /// The user's Key repeat rate and Delay until repeat from System Settings, read now so a change applies at the next press.
     public static var system: KeyRepeat {
-        KeyRepeat(delay: .seconds(NSEvent.keyRepeatDelay), interval: .seconds(NSEvent.keyRepeatInterval)) { combo in
-            CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(combo.keyCode))
+        // A denied keyboard-state read can look like a released key. Do not request global input monitoring for a registered shortcut.
+        let canReadKeyState = CGPreflightListenEventAccess()
+        return KeyRepeat(delay: .seconds(NSEvent.keyRepeatDelay), interval: .seconds(NSEvent.keyRepeatInterval)) { combo in
+            guard canReadKeyState else { return nil }
+            return CGEventSource.keyState(.combinedSessionState, key: CGKeyCode(combo.keyCode))
                 && CGEventSource.flagsState(.combinedSessionState).isSuperset(of: combo.cgFlags)
         }
     }
