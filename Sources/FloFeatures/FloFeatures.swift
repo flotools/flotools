@@ -25,6 +25,7 @@ public enum FloFeatures {
         ("Key announcements", KeyAnnouncements.commands),
         ("Dashboard announcements", DashboardAnnouncements.commands),
         ("MIDI events", MidiEvents.commands(session.eventColumn)),
+        ("MIDI Keyboard", MIDIKeyboard.commands(session.midiKeyboard)),
         ("Windows", WindowTools.commands),
         ("Clip drag", ClipDrag.commands(session.clipMark)),
         ("Preferences", PreferenceCommands.commands(openPreferences: openPreferences)),

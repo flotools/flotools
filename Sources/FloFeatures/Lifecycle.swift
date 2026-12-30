@@ -20,16 +20,25 @@ public final class Lifecycle {
     private let session: SessionState
     private let workspace: WorkspaceEvents
     private let preferences: @MainActor () -> Preferences
+    private let inputConfigured: @MainActor () -> Bool
+    private let markInputConfigured: @MainActor (Bool) -> Void
+    private var midiSetupPolicy = MIDIInputSetupPolicy()
+    private var midiSetupTask: Task<Void, Never>?
     /// The last Pro Tools window, by title and focus count, so a change of window can stop the meter watches and load a plug-in's view. The count is forgotten while another app is in front, because coming back counts as a new focus even in the same window.
     private var lastProToolsWindow: (title: String, number: Int?)?
     /// Numbers the checks for a still open Keyboard Shortcuts window, so only the latest result counts.
     private var shortcutsCheck = 0
 
-    public init(engine: Engine, session: SessionState, workspace: WorkspaceEvents, preferences: @escaping @MainActor () -> Preferences) {
+    public init(engine: Engine, session: SessionState, workspace: WorkspaceEvents,
+                inputConfigured: @escaping @MainActor () -> Bool = { true },
+                markInputConfigured: @escaping @MainActor (Bool) -> Void = { _ in },
+                preferences: @escaping @MainActor () -> Preferences) {
         self.engine = engine
         self.session = session
         self.workspace = workspace
         self.preferences = preferences
+        self.inputConfigured = inputConfigured
+        self.markInputConfigured = markInputConfigured
     }
 
     /// Applies the preferences and begins following VoiceOver, Pro Tools and the front window.
@@ -39,9 +48,14 @@ public final class Lifecycle {
         workspace.start()
         applyPreferences()
         voiceOverChanged(running: WorkspaceEvents.isVoiceOverRunning)
+        Task { [session] in
+            do { try await session.midiKeyboard.start() }
+            catch { Log.warning(.app, "MIDI keyboard source: \(error)") }
+        }
     }
 
     public func stop() {
+        midiSetupTask?.cancel()
         workspace.stop()
         engine.onContextChange = nil
     }
@@ -77,6 +91,8 @@ public final class Lifecycle {
         case .quit(bundleID: ProToolsApp.bundleID):
             // Like KM Cancel Macros and Cleanup Variables: nothing that was going on in Pro Tools can go on, and nothing remembered about its session applies to the next. KM also cleaned up on launch because its variables outlived the engine; here they start empty with Flo Tools.
             Log.info(.app, "Pro Tools quit")
+            midiSetupTask?.cancel()
+            midiSetupPolicy.resetAttempt()
             // Reset only once the cancelled runs and watches have ended, so none of them writes the old session's state back afterwards. Runs started meanwhile cannot reach Pro Tools, which has quit.
             let cancelled = engine.cancelAll()
             Task { [session] in
@@ -105,6 +121,7 @@ public final class Lifecycle {
             if engine.suspensions.contains(Self.keyboardShortcuts) { resumeIfShortcutsWindowClosed() }
             return
         }
+        scheduleMIDIInputSetup(context)
         // Nil while the title of a newly front Pro Tools is still being read.
         guard let title = context.windowTitle else { return }
         if context.proToolsWindowKind == .keyboardShortcuts {
@@ -122,6 +139,48 @@ public final class Lifecycle {
             engine.fire(PlugIns.loadDefaultView, on: "plug-in window \"\(title)\" in front")
         }
         lastProToolsWindow = (title, context.windowNumber)
+    }
+
+    /// Explicit menu command for recovery after a manual disable or a failed setup.
+    public func requestMIDIInputSetup() {
+        guard midiSetupTask == nil else { return }
+        markInputConfigured(false)
+        midiSetupPolicy.resetAttempt()
+        scheduleMIDIInputSetup(engine.context)
+        if midiSetupTask == nil {
+            Task { await VoiceOver.sayOrLog("MIDI input setup will run when a Pro Tools Edit or Mix window is in front and Flo Tools is enabled.") }
+        }
+    }
+
+    private func scheduleMIDIInputSetup(_ context: FrontContext) {
+        guard midiSetupTask == nil, midiSetupPolicy.shouldAttempt(
+            configured: inputConfigured(),
+            enabled: engine.isEnabled && engine.suspensions.isEmpty,
+            context: context
+        ) else { return }
+        midiSetupTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer { self.midiSetupTask = nil }
+            do {
+                // Give Pro Tools time to finish focusing the document window.
+                try await Task.sleep(for: .milliseconds(300))
+                guard self.engine.context.processID == context.processID,
+                      self.engine.context.proToolsWindowKind?.isTrackWindow == true,
+                      self.engine.isEnabled, self.engine.suspensions.isEmpty,
+                      !self.inputConfigured() else { return }
+                self.midiSetupPolicy.begin(pid: context.processID)
+                try await self.session.midiKeyboard.start()
+                let result = try await ProToolsApp(pid: context.processID).enableFloToolsMIDIInput()
+                self.markInputConfigured(true)
+                Log.info(.app, "MIDI keyboard input setup: \(result)")
+                if result == .enabled { await VoiceOver.sayOrLog("Flo Tools MIDI Keyboard input enabled.") }
+            } catch is CancellationError {
+                return
+            } catch {
+                Log.warning(.app, "MIDI keyboard input setup: \(error)")
+                await VoiceOver.sayOrLog("Could not automatically set up Flo Tools MIDI Keyboard input. Retry from the Flo Tools menu, or enable it in Pro Tools MIDI Input Devices.")
+            }
+        }
     }
 
     /// Whether the window with `title` and focus count `number` is another one than `last`. Without a count, after another app was in front, only the title tells.

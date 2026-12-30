@@ -65,6 +65,8 @@ public final class Engine {
         var released = false {
             didSet { if released { nap?.cancel() } }
         }
+        /// A genuine release event, distinct from cancellation or a replacement press.
+        var releasedAt: ContinuousClock.Instant?
         /// The hold decision's current sleep, cut short by the release so a tap runs at once.
         var nap: Task<Void, Never>?
     }
@@ -431,7 +433,10 @@ public final class Engine {
             guard takesKeys else { return nil }
             return admit(combo, in: context, at: arrival)
         case .released:
-            presses.removeValue(forKey: combo)?.released = true
+            if let press = presses.removeValue(forKey: combo) {
+                press.releasedAt = arrival
+                press.released = true
+            }
             guard let hold = holds[combo] else { return nil }
             endHolds { $0 == combo }
             return hold.invocation
@@ -496,15 +501,24 @@ public final class Engine {
             switch command.action {
             case .body(let body):
                 enqueue(run, body)
-            case .repeating(let body):
+            case .repeating(let body, let unverifiedLimit):
                 let first = enqueue(run, body)
                 guard case .hotKey(let combo) = origin, press?.released != true else { return }
                 let timing = keyRepeat()
                 let repeats = Task { @MainActor [weak self] in
                     var step = first
                     try? await Task.sleep(for: timing.delay)
-                    // The key-down check also stops a repeat whose release never arrived, which would otherwise move a fader to its end.
-                    while await step.value, !Task.isCancelled, press?.released != true, timing.isHeld(combo), let self {
+                    var unverifiedRemaining = unverifiedLimit
+                    // Normally the physical check protects a fader against a lost key-up.
+                    // Bounded controllers may explicitly permit a finite number of registered-key repeats.
+                    while await step.value, !Task.isCancelled, press?.released != true, let self {
+                        switch timing.isHeld(combo) {
+                        case false?: return
+                        case nil:
+                            guard unverifiedRemaining > 0 else { return }
+                            unverifiedRemaining -= 1
+                        case true?: break
+                        }
                         Log.info(.engine, "repeat")
                         step = self.enqueue(run) { run in
                             guard await MainActor.run(body: { press?.released != true }) else { throw CancellationError() }
@@ -536,24 +550,49 @@ public final class Engine {
         }
         let holdEnds = invocation.arrival + holdTime
         let task = Task { @MainActor [weak self] in
-            let held = await self?.staysDown(combo, press: press, until: holdEnds) == true
+            let held = await self?.staysDown(combo, press: press, until: holdEnds)
             guard let self, !Task.isCancelled else { return }
             self.pendingTaps[id] = nil
+            guard let held else {
+                Log.info(.engine, "tap/hold cancelled: input invalidated")
+                return
+            }
             Log.info(.engine, held ? "held" : "tap")
             self.enqueue(run, held ? hold : tap)
         }
         pendingTaps[id] = PendingTap(task: task, run: run, body: tap, invocation: invocation)
     }
 
-    /// Whether `combo` stays down until `deadline`; false when cancelled. The key's release event ends the wait at once. The physical key state is also checked every 20 ms, for a release event that never arrives, so a release and a new press in between count as released.
-    private func staysDown(_ combo: KeyCombo, press: Press, until deadline: ContinuousClock.Instant) async -> Bool {
+    /// False for a tap, true for a hold, nil for input that cannot safely be classified.
+    /// Without global keyboard-state access, the registered hotkey's press and release events
+    /// drive the same deadline. Cancel on invalidation rather than mistaking it for a release.
+    private func staysDown(_ combo: KeyCombo, press: Press, until deadline: ContinuousClock.Instant) async -> Bool? {
         let timing = keyRepeat()
-        while !press.released, timing.isHeld(combo), !Task.isCancelled {
-            let now = ContinuousClock.now
-            if now >= deadline { return true }
-            let nap = Task { _ = try? await Task.sleep(until: min(now + .milliseconds(20), deadline)) }
-            press.nap = nap
-            await nap.value
+        if press.released, let releasedAt = press.releasedAt, timing.isHeld(combo) == nil {
+            return releasedAt >= deadline
+        }
+        while !press.released, !Task.isCancelled {
+            switch timing.isHeld(combo) {
+            case true?:
+                let now = ContinuousClock.now
+                if now >= deadline { return true }
+                let nap = Task { _ = try? await Task.sleep(until: min(now + .milliseconds(20), deadline)) }
+                press.nap = nap
+                await nap.value
+            case false?:
+                return false
+            case nil:
+                Log.info(.engine, "keyboard-state access unavailable; using registered hotkey events")
+                // Carbon gives us the release of this registered key, without access to unrelated typing.
+                // A release wakes the deadline sleep; a context change cancels the pending input.
+                let nap = Task { _ = try? await Task.sleep(until: deadline) }
+                press.nap = nap
+                await nap.value
+                guard !Task.isCancelled else { return nil }
+                if let releasedAt = press.releasedAt { return releasedAt >= deadline }
+                guard !press.released else { return nil }
+                return ContinuousClock.now >= deadline
+            }
         }
         return false
     }

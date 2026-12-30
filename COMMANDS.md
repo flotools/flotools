@@ -313,6 +313,17 @@ Every key works only while Pro Tools is in front, and only in the windows listed
 | `Opt+Shift+[` | Previous Column | Any | Moves to the previous value of the selected MIDI note and speaks it, and again each time it changes. Before the first one, stops speaking changes and says "No report". |
 | `Ctrl+Cmd+Return` | Edit Event | Any | Opens the MIDI note value that Next Column and Previous Column are on, which is start until they move, for typing, and says what to type. Does nothing after Previous Column has moved past the first value. |
 
+## MIDI Keyboard
+
+| Keys | Command | Windows | What it does |
+| --- | --- | --- | --- |
+| `1` (hold to repeat) | Pitch Bend Down | MIDI Keyboard | Lowers pitch bend by 512 units per step, down to 0. |
+| `2` | Pitch Bend Center | MIDI Keyboard | Restores the pitch bend to its neutral value of 8192. |
+| `3` (hold to repeat) | Pitch Bend Up | MIDI Keyboard | Raises pitch bend by 512 units per step, up to 16383. |
+| `4` (hold to repeat) | Modulation Up | MIDI Keyboard | Raises the modulation wheel by 8 units per step, up to 127. |
+| `5` | Modulation Reset | MIDI Keyboard | Returns the modulation wheel to 0. |
+| `6` (hold to repeat) | Modulation Down | MIDI Keyboard | Lowers the modulation wheel by 8 units per step, down to 0. |
+
 ## Windows
 
 | Keys | Command | Windows | What it does |

@@ -33,6 +33,7 @@ import Testing
         ("Peripherals", FrontContext(bundleID: proTools, windowTitle: "Peripherals")),
         ("Dashboard", FrontContext(bundleID: proTools, windowTitle: "Dashboard")),
         ("New Tracks", FrontContext(bundleID: proTools, windowTitle: "New Tracks")),
+        ("MIDI Keyboard", FrontContext(bundleID: proTools, windowTitle: "MIDI Keyboard")),
         ("Memory Locations", FrontContext(bundleID: proTools, windowTitle: "Memory Locations")),
     ]
 
@@ -99,7 +100,8 @@ import Testing
             case .tabbedSetup: 10
             case .keyboardShortcuts: 11
             case .newTracks: 12
-            case .other: 13
+            case .midiKeyboard: 13
+            case .other: 14
             }
         }
         return kinds.sorted { position($0) < position($1) }
