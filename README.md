@@ -77,6 +77,16 @@ The Inspector keys act on one track: the track whose name the VoiceOver cursor i
 
 When the VoiceOver cursor is not on a track name, the same key does what it does without the Inspector: another Flo Tools command for that key runs, or the key goes to Pro Tools. While a menu or a text field is open, keys go to Pro Tools, so you can type in a comments field or a counter or use first letter navigation as normal.
 
+### MIDI Keyboard controllers
+
+In Pro Tools' MIDI Keyboard window, the top-row keys 1 through 6 let you play pitch bend and modulation without a hardware controller. Flo Tools publishes the local input "Flo Tools MIDI Keyboard" as soon as it starts (Launch on Login is offered on installation). On the first eligible Pro Tools Edit or Mix window, it automatically enables just that input using the Pro Tools MIDI Input Devices dialog. After successful setup, Pro Tools remembers the input state; manually disabling it stays respected. To repair or re-enable, select Set Up MIDI Keyboard Input in the Flo Tools menu, or use Setup > MIDI > MIDI Input Devices manually. The instrument track should accept that source on MIDI channel 1, or All.
+
+- 1 decreases pitch bend; 2 resets it to center; 3 increases pitch bend.
+- 4 increases modulation; 5 resets it to zero; 6 decreases modulation.
+- Hold 1, 3, 4 or 6 to repeat. Pitch bend changes by 512 units, modulation by 8. The last value stays in effect after releasing a key. The reset keys send the neutral values immediately.
+
+These keys are active only with MIDI Keyboard in front. No global input monitoring is required; when physical key state is unavailable, the repeat count is bounded to one full controller range. Notes can be played as usual. The source sends MIDI 1.0 channel-1 controller messages; no notes or system-wide keystrokes are emitted.
+
 ### Sounds
 
 Flo Tools plays two sounds. "Done" means an action has finished, for example after a hold. "Progress" means a longer job is still working, for example unsoloing every track in a large session.

@@ -6,6 +6,7 @@ public final class SessionState: Sendable {
     let plugInView = PlugInViewCursor()
     let gainReduction = GainReductionPeak()
     let eventColumn = EventColumnCursor()
+    let midiKeyboard = MIDIKeyboardController()
 
     public init() {}
 
@@ -14,5 +15,6 @@ public final class SessionState: Sendable {
         await plugInView.clear()
         await gainReduction.reset()
         await eventColumn.reset()
+        await midiKeyboard.reset()
     }
 }

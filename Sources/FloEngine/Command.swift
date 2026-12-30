@@ -53,7 +53,8 @@ public enum CommandAction: Sendable {
     /// A tap and a hold of the key do different things, as Keyboard Maestro's "single press speaks, double press acts" did with two presses. Holding the key for the preferences hold time runs `hold`; letting go sooner runs `tap` at once.
     case tapOrHold(tap: CommandBody, hold: CommandBody, doneSound: DoneSoundTiming)
     /// Runs when its key is pressed and again while the key is held, at the system key repeat rate, like a held arrow key. Each run goes through the queue and the next waits for it to finish, so runs never pile up behind a busy Pro Tools. Repeating stops when the key is released or stops being a hotkey (another app in front, Flo Tools disabled or stopped), when the key is no longer down, and when a run fails or is dropped.
-    case repeating(CommandBody)
+    /// The nonnegative limit allows bounded additional repeats only when physical-state access is unavailable.
+    case repeating(CommandBody, unverifiedLimit: Int)
 }
 
 /// A command: where it runs and what it does.
@@ -77,8 +78,9 @@ public struct Command: Sendable {
     }
 
     /// A command that runs again while its key is held; see `CommandAction.repeating`. A static function, because an initializer would make every trailing-closure `Command(...) { }` ambiguous.
-    public static func repeatingWhileHeld(_ id: CommandID, _ name: String, summary: String = "", scope: Scope, triggers: [Trigger], body: @escaping CommandBody) -> Command {
-        Command(id, name, summary: summary, scope: scope, triggers: triggers, action: .repeating(body))
+    public static func repeatingWhileHeld(_ id: CommandID, _ name: String, summary: String = "", scope: Scope, triggers: [Trigger], unverifiedRepeatLimit: Int = 0, body: @escaping CommandBody) -> Command {
+        precondition(unverifiedRepeatLimit >= 0)
+        return Command(id, name, summary: summary, scope: scope, triggers: triggers, action: .repeating(body, unverifiedLimit: unverifiedRepeatLimit))
     }
 
     private init(_ id: CommandID, _ name: String, summary: String, scope: Scope, triggers: [Trigger], action: CommandAction) {

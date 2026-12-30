@@ -501,15 +501,24 @@ public final class Engine {
             switch command.action {
             case .body(let body):
                 enqueue(run, body)
-            case .repeating(let body):
+            case .repeating(let body, let unverifiedLimit):
                 let first = enqueue(run, body)
                 guard case .hotKey(let combo) = origin, press?.released != true else { return }
                 let timing = keyRepeat()
                 let repeats = Task { @MainActor [weak self] in
                     var step = first
                     try? await Task.sleep(for: timing.delay)
-                    // The key-down check also stops a repeat whose release never arrived, which would otherwise move a fader to its end.
-                    while await step.value, !Task.isCancelled, press?.released != true, timing.isHeld(combo) == true, let self {
+                    var unverifiedRemaining = unverifiedLimit
+                    // Normally the physical check protects a fader against a lost key-up.
+                    // Bounded controllers may explicitly permit a finite number of registered-key repeats.
+                    while await step.value, !Task.isCancelled, press?.released != true, let self {
+                        switch timing.isHeld(combo) {
+                        case false?: return
+                        case nil:
+                            guard unverifiedRemaining > 0 else { return }
+                            unverifiedRemaining -= 1
+                        case true?: break
+                        }
                         Log.info(.engine, "repeat")
                         step = self.enqueue(run) { run in
                             guard await MainActor.run(body: { press?.released != true }) else { throw CancellationError() }

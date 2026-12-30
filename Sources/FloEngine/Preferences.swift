@@ -36,6 +36,7 @@ public final class PreferencesStore {
         static let installsUpdatesAutomatically = "installsUpdatesAutomatically"
         static let includesBetaUpdates = "includesBetaUpdates"
         static let launchOnLoginOffered = "launchOnLoginOffered"
+        static let midiKeyboardInputConfigured = "midiKeyboardInputConfigured"
     }
 
     /// `version` is the shown version, `CFBundleShortVersionString`; tests pass their own, since the test runner's bundle is not Flo Tools.
@@ -89,6 +90,13 @@ public final class PreferencesStore {
     public var launchOnLoginOffered: Bool {
         get { defaults.bool(forKey: Key.launchOnLoginOffered) }
         set { defaults.set(newValue, forKey: Key.launchOnLoginOffered) }
+    }
+
+    /// After one successful setup, Pro Tools owns the saved input preference.
+    /// A later manual disable stays disabled; the menu can explicitly retry.
+    public var midiKeyboardInputConfigured: Bool {
+        get { defaults.bool(forKey: Key.midiKeyboardInputConfigured) }
+        set { defaults.set(newValue, forKey: Key.midiKeyboardInputConfigured) }
     }
 
     /// Missing values are defaults. A hold time outside its choices, which only `defaults write` can set, is logged and replaced by the default, so holds stay usable.

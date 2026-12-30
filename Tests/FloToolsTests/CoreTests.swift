@@ -562,6 +562,54 @@ private actor Flag {
         #expect(events.list == ["step"])
     }
 
+    @Test func unavailablePhysicalKeyStateAllowsOnlyBoundedControllerRepeats() async throws {
+        let events = Events()
+        let command = Command.repeatingWhileHeld("test.controller", "Controller", scope: .windows([.midiKeyboard]), triggers: [.key("1")], unverifiedRepeatLimit: 3) { @MainActor _ in
+            events.list.append("step")
+        }
+        let engine = engine([command])
+        engine.keyRepeat = { KeyRepeat(delay: .milliseconds(5), interval: .milliseconds(5)) { _ in nil } }
+        let context = FrontContext(bundleID: ProToolsApp.bundleID, windowTitle: "MIDI Keyboard")
+        engine.dispatch(KeyCombo("1")!, .pressed, in: context)
+        try await settle(events, at: 4)
+        #expect(events.list == ["step", "step", "step", "step"])
+        engine.dispatch(KeyCombo("1")!, .released, in: context)
+    }
+
+    @Test func unverifiedControllerRepeatStopsOnReleaseBeforeFirstRepeat() async throws {
+        let events = Events()
+        let command = Command.repeatingWhileHeld("test.controller", "Controller", scope: .windows([.midiKeyboard]), triggers: [.key("1")], unverifiedRepeatLimit: 31) { @MainActor _ in
+            events.list.append("step")
+        }
+        let engine = engine([command])
+        engine.keyRepeat = { KeyRepeat(delay: .milliseconds(200), interval: .milliseconds(5)) { _ in nil } }
+        let context = FrontContext(bundleID: ProToolsApp.bundleID, windowTitle: "MIDI Keyboard")
+        engine.dispatch(KeyCombo("1")!, .pressed, in: context)
+        await engine.waitUntilIdle()
+        engine.dispatch(KeyCombo("1")!, .released, in: context)
+        try await Task.sleep(for: .milliseconds(250))
+        #expect(events.list == ["step"])
+    }
+
+    @Test(arguments: ["mix window", "other application"]) func unverifiedControllerRepeatStopsOnFocusChange(_ destination: String) async throws {
+        let events = Events()
+        let command = Command.repeatingWhileHeld("test.controller", "Controller", scope: .windows([.midiKeyboard]), triggers: [.key("1")], unverifiedRepeatLimit: 31) { @MainActor _ in
+            events.list.append("step")
+        }
+        let engine = engine([command])
+        engine.keyRepeat = { KeyRepeat(delay: .milliseconds(5), interval: .milliseconds(20)) { _ in nil } }
+        let context = FrontContext(bundleID: ProToolsApp.bundleID, windowTitle: "MIDI Keyboard")
+        engine.dispatch(KeyCombo("1")!, .pressed, in: context)
+        try await settle(events, at: 2)
+        let next = destination == "mix window" ? FrontContext(bundleID: ProToolsApp.bundleID, windowTitle: "Mix: Test") : FrontContext(bundleID: "com.apple.finder", processID: 200)
+        engine.contextChanged(to: next)
+        await engine.waitUntilIdle()
+        let afterFocusChange = events.list.count
+        #expect(afterFocusChange >= 2 && afterFocusChange < 32)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(events.list.count == afterFocusChange)
+    }
+
     @Test func unavailablePhysicalKeyStateCancelsOnContextChange() async throws {
         let events = Events()
         let engine = tapOrHoldEngine(events, holdTime: .milliseconds(100), held: .up)

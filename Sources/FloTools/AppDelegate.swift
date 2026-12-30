@@ -19,7 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let self else { return }
         FloFeatures.apply(preferences, to: self.engine)
     }
-    private lazy var lifecycle = Lifecycle(engine: engine, session: session, workspace: WorkspaceEvents()) { [weak self] in
+    private lazy var lifecycle = Lifecycle(engine: engine, session: session, workspace: WorkspaceEvents(),
+        inputConfigured: { [weak self] in self?.preferences.midiKeyboardInputConfigured ?? true },
+        markInputConfigured: { [weak self] in self?.preferences.midiKeyboardInputConfigured = $0 }) { [weak self] in
         self?.preferences.current ?? Preferences()
     }
     /// Runs a command once the window the list was made for is back in front.
@@ -125,6 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !commandItems.isEmpty { menu.addItem(.separator()) }
 
         menu.addItem(permissionsItem())
+        menu.addItem(NSMenuItem(title: "Set Up MIDI Keyboard Input", action: #selector(setUpMIDIKeyboardInput), keyEquivalent: ""))
         if engine.context.processID != ProcessInfo.processInfo.processIdentifier { listedContext = engine.context }
         let active = engine.activeCommands(in: listedContext).count
         menu.addItem(NSMenuItem(title: "\(active)/\(engine.commands.count) active commands", action: #selector(showActiveCommands), keyEquivalent: ""))
@@ -262,6 +265,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Lists the commands the menu counted, of `listedContext`. The status menu does not bring Flo Tools to the front, so that is still the app the user was in.
     @objc private func showActiveCommands() {
         activeCommandsWindow.show(engine.activeCommands(in: listedContext))
+    }
+
+    @objc private func setUpMIDIKeyboardInput() {
+        lifecycle.requestMIDIInputSetup()
     }
 
     @objc private func showPreferences() {
